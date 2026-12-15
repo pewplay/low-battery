@@ -193,15 +193,16 @@
     }).join(';');
     return st.x + ',' + st.y + '|' + cable + '|' + broken + '|' + (st.gatesOpen ? 1 : 0) + '|' + placed;
   }
-  function solve(L, st0, cap) {
+  function solve(L, st0, cap, maxDepth) {
     cap = cap || 300000;
     var start = cloneState(st0);
-    var seen = {}, queue = [start];
+    var seen = {}, queue = [start], depths = [0], qHead = 0, seenCount = 1;
     seen[stateKey(start)] = null;
     var parent = {};
-    while (queue.length) {
-      if (Object.keys(seen).length > cap) return null;
-      var st = queue.shift();
+    while (qHead < queue.length) {
+      if (seenCount > cap) return null;
+      var st = queue[qHead], depth = depths[qHead]; qHead++;
+      if (maxDepth && depth >= maxDepth) continue;
       var configs = placements(L, st);
       for (var ci = 0; ci < configs.length; ci++) {
         var st2 = cloneState(st); st2.placed = configs[ci];
@@ -217,14 +218,83 @@
             return path.reverse();
           }
           if (r.kind === 'ok' && !seen[stateKey(r.state)]) {
+            seenCount++;
             seen[stateKey(r.state)] = st;
             parent[stateKey(r.state)] = { placed: configs[ci], dir: d };
-            queue.push(r.state);
+            queue.push(r.state); depths.push(depth + 1);
           }
         }
       }
     }
     return null;
+  }
+
+
+  // ---------- endless generated rooms (solver-verified) ----------
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function generateEndlessDef(room, seed) {
+    var lo = Math.min(3 + Math.floor((room - 1) / 2), 7), hi = lo + 4;
+    for (var attempt = 0; attempt < 400; attempt++) {
+      var rng = mulberry32((seed + attempt * 2654435761) | 0);
+      var W = Math.min(11, 8 + Math.floor((room - 1) / 3));
+      var H = Math.min(7, 5 + Math.floor((room - 1) / 4));
+      var density = Math.min(0.34, 0.16 + room * 0.01);
+      var grid = [], x, y;
+      for (y = 0; y < H; y++) {
+        var row = [];
+        for (x = 0; x < W; x++)
+          row.push(x === 0 || y === 0 || x === W - 1 || y === H - 1 || rng() < density ? '#' : '.');
+        grid.push(row);
+      }
+      var start = [1, 1 + Math.floor(rng() * (H - 2))];
+      var socket = [W - 2, 1 + Math.floor(rng() * (H - 2))];
+      grid[start[1]][start[0]] = 'P';
+      grid[socket[1]][socket[0]] = 'S';
+      if (grid[socket[1]][socket[0] - 1] === '#') grid[socket[1]][socket[0] - 1] = '.';
+      if (grid[start[1]][start[0] + 1] === '#') grid[start[1]][start[0] + 1] = '.';
+      var gx = room >= 7 ? Math.floor(W / 2) : -1;
+      if (gx > 0) {
+        var gateY = 1 + Math.floor(rng() * (H - 2));
+        for (y = 1; y < H - 1; y++) grid[y][gx] = y === gateY ? 'G' : '#';
+      }
+      function freeCell(maxX) {
+        for (var i = 0; i < 60; i++) {
+          var fx = 1 + Math.floor(rng() * (W - 2)), fy = 1 + Math.floor(rng() * (H - 2));
+          if (maxX !== undefined && fx >= maxX) continue;
+          if (fx === gx) continue;
+          if (grid[fy][fx] === '.') return [fx, fy];
+        }
+        return null;
+      }
+      function put(ch, maxX) { var c = freeCell(maxX); if (c) grid[c[1]][c[0]] = ch; return !!c; }
+      var tray = {};
+      if (room >= 2) { var nch = room >= 9 ? 2 : 1; for (var ci = 0; ci < nch; ci++) put('^v<>'[Math.floor(rng() * 4)]); }
+      if (room >= 3) {
+        if (put('o')) { if (rng() < 0.5) tray.block = 1; else tray.arrow = 1; }
+        if (room >= 8 && put('o')) { tray.block = 1; tray.arrow = 1; }
+      }
+      if (room >= 4) { put('C'); if (room >= 10) put('C'); }
+      if (room >= 5) { put('X'); if (room >= 11) put('X'); }
+      if (room >= 6) put('R');
+      if (gx > 0) put('W', gx);
+      var def = { name: 'Endless room ' + room, par: 0, tray: tray, generated: true,
+        tip: 'A fresh generated room. Par is solver-checked; the rooms never run out.',
+        rows: grid.map(function (r) { return r.join(''); }) };
+      var Lv = parseLevel(def);
+      var sol = solve(Lv, freshState(Lv), 20000, hi);
+      if (sol && sol.length >= lo && sol.length <= hi) { def.par = sol.length; return def; }
+    }
+    // safety net (never expected): reuse a campaign room, still endless progression
+    var fb = LEVELS[(room - 1) % LEVELS.length];
+    return { name: 'Endless room ' + room, par: fb.par, tray: fb.tray, generated: false,
+      tip: fb.tip, rows: fb.rows };
   }
 
   // ---------- game state ----------
@@ -236,6 +306,12 @@
   try { best = JSON.parse(store('best') || '{}') || {}; } catch (e) { best = {}; }
 
   var levelIdx = 0, L = null, st = null, moves = 0, budget = 0;
+  var endless = false, endlessRoom = 0, endlessSeed = 0, endlessDef = null, endlessScore = 0;
+  var endlessBest = { score: 0, rooms: 0 };
+  try { var eb = JSON.parse(store('endlessBest') || 'null'); if (eb) endlessBest = eb; } catch (e) { /* fresh */ }
+  function saveEndlessBest() { store('endlessBest', JSON.stringify(endlessBest)); }
+  function endlessBattery(room) { return Math.min(100, 4 + (room - 1) * 8); }
+  function roomsLabel(n) { return n + (n === 1 ? ' room' : ' rooms'); }
   var undosLeft = 0, hintsLeft = 0, history = [], playing = false, animating = false;
   var selectedPiece = null, arrowDir = 'U', hintMark = null, flash = {};
   var plugPx = null; // animated pixel position {x,y} in cell units
@@ -259,14 +335,15 @@
   }
 
   function updateHud() {
-    $('stat-level').textContent = (levelIdx + 1) + ' / 12 · ' + L.name;
-    var pct = batteryFor(levelIdx);
+    $('stat-level').textContent = endless ? '∞ Room ' + endlessRoom : (levelIdx + 1) + ' / 12 · ' + L.name;
+    var pct = endless ? endlessBattery(endlessRoom) : batteryFor(levelIdx);
     $('stat-battery').textContent = pct + '%';
     var fill = $('battery-fill');
     fill.style.width = pct + '%';
     fill.style.background = pct < 25 ? '#ff6b5e' : pct < 60 ? '#ffb454' : '#2ee6c8';
     $('stat-moves').textContent = String(Math.max(0, budget - moves));
-    $('stat-score').textContent = String(score);
+    $('stat-score').textContent = String(endless ? endlessScore : score);
+    $('tray-none').textContent = endless ? 'none in this room' : 'none on this level';
     var hasBlock = (L.tray.block || 0) > 0, hasArrow = (L.tray.arrow || 0) > 0;
     $('tray-block').classList.toggle('hidden', !hasBlock);
     $('tray-arrow').classList.toggle('hidden', !hasArrow);
@@ -496,9 +573,8 @@
   }
 
   // ---------- flow ----------
-  function startLevel(idx, keepScore) {
-    levelIdx = idx;
-    L = parseLevel(LEVELS[idx]);
+  function setupRoom(def) {
+    L = parseLevel(def);
     st = freshState(L);
     moves = 0;
     budget = L.par + MODES[mode].slack;
@@ -506,15 +582,45 @@
     hintsLeft = MODES[mode].hints;
     history = []; selectedPiece = null; hintMark = null; flash = {}; plugPx = null;
     animating = false; playing = true;
-    if (!keepScore) { /* score kept across levels of a run */ }
     canvas.width = L.W * CELL; canvas.height = L.H * CELL;
     canvas.style.setProperty('--ar', String(L.W / L.H));
     canvas.style.width = 'min(96vw, calc((100dvh - 255px) * ' + (L.W / L.H) + '), 820px)';
     hideOverlay();
     $('start').classList.add('hidden');
     $('play').classList.remove('hidden');
+    updateHud(); draw();
+  }
+  function startLevel(idx, keepScore) {
+    endless = false;
+    levelIdx = idx;
+    setupRoom(LEVELS[idx]);
     log('Level ' + (idx + 1) + ' — ' + L.name + '. ' + L.tip);
     updateHud(); draw();
+  }
+  function startEndlessRoom(room) {
+    endless = true;
+    endlessRoom = room;
+    endlessDef = generateEndlessDef(room, (endlessSeed ^ Math.imul(room, 0x9e3779b9)) | 0);
+    setupRoom(endlessDef);
+    log('Endless ∞ room ' + room + ' — generated fresh, par ' + L.par +
+      ' (' + MODES[mode].label + ' budget ' + budget + '). ' + L.tip);
+    updateHud(); draw();
+  }
+  function startEndless(seed) {
+    endlessSeed = seed || (Date.now() & 0x7fffffff);
+    endlessScore = 0;
+    startEndlessRoom(1);
+  }
+  function restartCurrent() {
+    if (!L) return;
+    if (endless) { setupRoom(endlessDef); log('Endless ∞ room ' + endlessRoom + ' restarted. Par ' + L.par + '.'); updateHud(); draw(); }
+    else startLevel(levelIdx, true);
+  }
+  function backToStart() {
+    hideOverlay(); playing = false; endless = false;
+    $('play').classList.add('hidden');
+    $('start').classList.remove('hidden');
+    refreshStart();
   }
 
   function showOverlay(eyebrow, title, text, mainLabel, altLabel) {
@@ -542,7 +648,7 @@
       b.type = 'button';
       var locked = i + 1 > unlocked;
       b.disabled = locked;
-      if (playing && i === levelIdx) b.className = 'current';
+      if (!endless && playing && i === levelIdx) b.className = 'current';
       b.innerHTML = (locked ? '🔒 ' : '') + (i + 1) + '. ' + def.name +
         '<small>' + batteryFor(i) + '% → ' + batteryFor(i + 1) + '% · par ' + def.par + '</small>';
       b.addEventListener('click', function () { startLevel(i, true); });
@@ -556,6 +662,24 @@
 
   function endWin() {
     playing = false;
+    if (endless) {
+      var gainedE = Math.round((400 + 60 * Math.max(0, budget - moves) + 25 * endlessRoom) * MODES[mode].mult);
+      endlessScore += gainedE;
+      endlessBest.score = Math.max(endlessBest.score, endlessScore);
+      endlessBest.rooms = Math.max(endlessBest.rooms, endlessRoom);
+      saveEndlessBest(); updateHud(); sfx.win();
+      var pctE = endlessBattery(endlessRoom + 1);
+      banner('Plugged in! Room ' + endlessRoom + ' cleared');
+      showOverlay('Endless ∞', 'Room ' + endlessRoom + ' cleared — ' + pctE + '%',
+        'Solved in ' + moves + ' of ' + budget + ' moves (par ' + L.par + '). +' + gainedE +
+        ' points. Endless score ' + endlessScore + ' · best ' + endlessBest.score +
+        ' (' + roomsLabel(endlessBest.rooms) + '). The next room is generated fresh.',
+        'Next room', 'End run');
+      overlayAction = function () { startEndlessRoom(endlessRoom + 1); };
+      overlayAltAction = backToStart;
+      log('Plugged in! Endless room ' + endlessRoom + ' cleared. Score ' + endlessScore + '.');
+      return;
+    }
     var gained = Math.round((400 + 60 * Math.max(0, budget - moves)) * MODES[mode].mult);
     score += gained;
     if (!best[mode] || score > best[mode]) best[mode] = score;
@@ -588,14 +712,14 @@
     sfx.fail();
     if (!reduced) { $('stage').classList.add('shake'); setTimeout(function () { $('stage').classList.remove('shake'); }, 360); }
     var canUndo = history.length && undosLeft > 0;
-    showOverlay('Level ' + (levelIdx + 1) + ' — ' + L.name,
+    showOverlay(endless ? 'Endless ∞ room ' + endlessRoom : 'Level ' + (levelIdx + 1) + ' — ' + L.name,
       reason === 'short' ? 'Short circuit! ⚡' : 'Out of moves',
       reason === 'short'
         ? 'The plug touched a faulty outlet. Undo the slide or retry the room — placed pieces stay where you put them on undo.'
         : 'The move budget ran out with the socket still out of reach. Undo a slide or retry the room.',
-      canUndo ? 'Undo slide' : 'Retry level', canUndo ? 'Retry level' : null);
-    overlayAction = canUndo ? function () { hideOverlay(); doUndo(true); } : function () { startLevel(levelIdx, true); };
-    overlayAltAction = canUndo ? function () { startLevel(levelIdx, true); } : null;
+      canUndo ? 'Undo slide' : 'Retry room', canUndo ? 'Retry room' : (endless ? 'End run' : null));
+    overlayAction = canUndo ? function () { hideOverlay(); doUndo(true); } : restartCurrent;
+    overlayAltAction = canUndo ? restartCurrent : (endless ? backToStart : null);
     log(reason === 'short' ? 'Short circuit! The faulty outlet got you.' : 'Out of moves.');
   }
 
@@ -786,7 +910,7 @@
     else if (k === 'ArrowRight' || k === 'd' || k === 'D') { e.preventDefault(); trySlide('R'); }
     else if (k === 'u' || k === 'U') doUndo(false);
     else if (k === 'h' || k === 'H') doHint();
-    else if (k === 'r' || k === 'R') startLevel(levelIdx, true);
+    else if (k === 'r' || k === 'R') restartCurrent();
     else if (k === 'p' || k === 'P') pauseGame();
     else if (k === '1') selectPiece('block');
     else if (k === '2') selectPiece('arrow');
@@ -818,27 +942,26 @@
   }
   function pauseGame() {
     if (!playing) return;
-    showOverlay('Paused', L.name,
-      'Level ' + (levelIdx + 1) + ' of 12 · battery ' + batteryFor(levelIdx) + '% · ' +
-      (budget - moves) + ' moves left · score ' + score + '.',
-      'Resume', 'Restart level');
+    showOverlay('Paused', endless ? 'Endless ∞ room ' + endlessRoom : L.name,
+      endless
+        ? 'Endless room ' + endlessRoom + ' · battery ' + endlessBattery(endlessRoom) + '% · ' +
+          (budget - moves) + ' moves left · endless score ' + endlessScore +
+          ' · best ' + endlessBest.score + ' (' + roomsLabel(endlessBest.rooms) + ').'
+        : 'Level ' + (levelIdx + 1) + ' of 12 · battery ' + batteryFor(levelIdx) + '% · ' +
+          (budget - moves) + ' moves left · score ' + score + '.',
+      'Resume', 'Restart room');
     overlayAction = hideOverlay;
-    overlayAltAction = function () { startLevel(levelIdx, true); };
+    overlayAltAction = restartCurrent;
   }
   $('btn-undo').addEventListener('click', function () { doUndo(false); });
   $('btn-hint').addEventListener('click', doHint);
-  $('btn-restart').addEventListener('click', function () { if (L) startLevel(levelIdx, true); });
+  $('btn-restart').addEventListener('click', restartCurrent);
   $('btn-levels').addEventListener('click', showLevels);
   $('btn-pause').addEventListener('click', pauseGame);
   $('btn-sound').addEventListener('click', toggleMute);
   $('ov-main').addEventListener('click', function () { if (overlayAction) overlayAction(); });
   $('ov-alt').addEventListener('click', function () { if (overlayAltAction) overlayAltAction(); });
-  $('ov-menu').addEventListener('click', function () {
-    hideOverlay(); playing = false;
-    $('play').classList.add('hidden');
-    $('start').classList.remove('hidden');
-    refreshStart();
-  });
+  $('ov-menu').addEventListener('click', backToStart);
 
   // ---------- start screen ----------
   function refreshStart() {
@@ -852,6 +975,9 @@
     ['gentle', 'classic', 'surge'].forEach(function (m) {
       if (best[m]) rec.push(MODES[m].label + ' best ' + best[m] + '.');
     });
+    if (endlessBest.score) rec.push('Endless ∞ best ' + endlessBest.score + ' (' + roomsLabel(endlessBest.rooms) + ').');
+    $('btn-endless').textContent = 'Endless ∞ — generated rooms' +
+      (endlessBest.score ? ' · best ' + endlessBest.score : '');
     $('record').textContent = rec.join(' ');
     $('btn-play').textContent = unlocked > 1 && unlocked <= 12
       ? 'Continue — level ' + unlocked
@@ -867,6 +993,7 @@
     else startLevel(unlocked - 1, true);
   });
   $('btn-start-levels').addEventListener('click', showLevels);
+  $('btn-endless').addEventListener('click', function () { startEndless(); });
 
   // theme changes redraw
   new MutationObserver(function () { draw(); }).observe(document.documentElement,
@@ -914,7 +1041,10 @@
       return { level: levelIdx + 1, moves: moves, budget: budget, score: score,
         x: st.x, y: st.y, cable: st.cable.length, gatesOpen: st.gatesOpen,
         placed: JSON.parse(JSON.stringify(st.placed)), playing: playing,
-        undosLeft: undosLeft, hintsLeft: hintsLeft, unlocked: unlocked, mode: mode };
+        undosLeft: undosLeft, hintsLeft: hintsLeft, unlocked: unlocked, mode: mode,
+        endless: endless, endlessRoom: endlessRoom, endlessScore: endlessScore,
+        endlessBest: JSON.parse(JSON.stringify(endlessBest)), par: L ? L.par : null,
+        generated: endlessDef ? !!endlessDef.generated : null };
     },
     solvePar: function (i) {
       var Lv = parseLevel(LEVELS[i]);
@@ -922,6 +1052,18 @@
       return sol ? sol.length : null;
     },
     pars: LEVELS.map(function (d) { return d.par; }),
+    generateEndless: function (room, seed) {
+      var def = generateEndlessDef(room, seed | 0);
+      return { par: def.par, generated: !!def.generated, tray: def.tray, rows: def.rows };
+    },
+    startEndless: function (seed) { startEndless(seed); },
+    finishRoom: function () {
+      var sol = solve(L, st);
+      if (!sol) return null;
+      sol.forEach(function (step) { st.placed = step.placed; instantSlide(step.dir); });
+      playing = true; endWin();
+      return sol.length;
+    },
     slide: function (d) { trySlide(d); },
     hint: doHint,
     undo: function () { doUndo(false); }

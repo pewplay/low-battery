@@ -94,12 +94,14 @@ html[data-theme="light"] #stage { background: radial-gradient(120% 100% at 50% 0
 }
 
 /* compact start screen: no scrolling at any viewport */
-.pp-mode-art { aspect-ratio: 480 / 150; max-height: 112px; }
+.pp-mode-art { aspect-ratio: 480 / 150; max-height: 72px; }
 @media (max-height: 820px) { #hint { display: none; } }
-@media (max-height: 760px) { .pp-start-lead { display: none; } }
+@media (max-height: 760px) { .pp-start-lead { display: none; } .pp-mode-art { max-height: 44px; } }
 @media (max-height: 680px) { .pp-mode-art { display: none; } }
-@media (max-height: 600px) { .pp-mode-text { display: none; } }
+@media (max-height: 680px) { .pp-mode-text { display: none; } }
 @media (max-height: 460px) {
   #btn-start-levels { display: none; }
   .pp-start-head { margin-bottom: 6px; }
+  .pp-mode-title { display: none; }
+  #record { display: none; }
 }

@@ -71,20 +71,21 @@
           <svg class="pp-icon" viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" rx="14" fill="#141a3d"/><rect x="8" y="18" width="30" height="16" rx="5" fill="none" stroke="#c8cede" stroke-width="3.5"/><rect x="11" y="21" width="7" height="10" rx="2" fill="#ff6b5e"/><rect x="39" y="23" width="5" height="6" rx="2" fill="#c8cede"/><path d="M14 40c6 5 16 5 24 0" fill="none" stroke="#2ee6c8" stroke-width="3.5" stroke-linecap="round"/></svg>
           <div>
             <h1 id="start-title" class="pp-start-title">Low Battery</h1>
-            <p class="pp-start-lead">Your phone is at 4% and the desk is a tangle of cables. Slide the plug through 12 rooms to the socket — every slide counts, and your own cable gets in the way.</p>
+            <p class="pp-start-lead">Your phone is at 4% and the desk is a tangle of cables. Slide the plug through 12 rooms to the socket — then endless generated rooms. Every slide counts, and your own cable gets in the way.</p>
           </div>
         </header>
         <div class="pp-modes">
           <article class="pp-mode">
             <svg class="pp-mode-art" preserveAspectRatio="xMidYMid meet" viewBox="0 0 480 150" aria-hidden="true"><rect width="480" height="150" fill="#141a3d"/><circle cx="60" cy="26" r="3" fill="#8ea2ff"/><circle cx="430" cy="30" r="2.5" fill="#8ea2ff"/><path d="M60 110 H210 V60 H330" fill="none" stroke="#2ee6c8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><rect x="330" y="38" width="52" height="46" rx="12" fill="#ffb454"/><rect x="346" y="52" width="7" height="18" rx="3" fill="#141a3d"/><rect x="360" y="52" width="7" height="18" rx="3" fill="#141a3d"/><rect x="38" y="92" width="44" height="36" rx="10" fill="#2ee6c8"/><rect x="82" y="100" width="16" height="6" rx="3" fill="#c8cede"/><rect x="82" y="112" width="16" height="6" rx="3" fill="#c8cede"/><path d="M120 40 l10 10M130 40 l-10 10" stroke="#ff6b5e" stroke-width="6" stroke-linecap="round"/><rect x="392" y="96" width="46" height="24" rx="6" fill="none" stroke="#c8cede" stroke-width="4"/><rect x="397" y="101" width="10" height="14" rx="2" fill="#ff6b5e"/><rect x="440" y="103" width="6" height="10" rx="2" fill="#c8cede"/></svg>
             <h2 class="pp-mode-title">Slide, stop, plug in</h2>
-            <p class="pp-mode-text">Pick a direction and the plug slides until something stops it, leaving cable behind. Chevron tiles turn it, crates brake it once, the <strong>⟳ recycler</strong> clears the cable and a <strong>⚡ switch</strong> opens the gates — but a <strong>✕ faulty outlet</strong> ends the attempt. Spare blocks and arrows fit only on dashed mounts. <strong>Gentle</strong>: par +4 moves, endless undo and hints. <strong>Classic</strong>: par +2, 5 undos, 3 hints. <strong>Surge ×1.5</strong>: par +1, 2 undos, 1 hint.</p>
+            <p class="pp-mode-text">Pick a direction and the plug slides until something stops it, leaving cable behind. Chevron tiles turn it, crates brake it once, the <strong>⟳ recycler</strong> clears the cable and a <strong>⚡ switch</strong> opens the gates — but a <strong>✕ faulty outlet</strong> ends the attempt. Spare blocks and arrows fit only on dashed mounts. <strong>Gentle</strong>: par +4 moves, endless undo and hints. <strong>Classic</strong>: par +2, 5 undos, 3 hints. <strong>Surge ×1.5</strong>: par +1, 2 undos, 1 hint. Finished the 12 rooms? <strong>Endless ∞</strong> generates fresh solver-checked rooms forever, bigger and trickier, with its own best score.</p>
             <div class="pp-seg" role="group" aria-label="Mode">
               <button type="button" data-mode="gentle">Gentle</button>
               <button type="button" data-mode="classic">Classic</button>
               <button type="button" data-mode="surge">Surge ×1.5</button>
             </div>
             <button id="btn-play" class="pp-btn primary" type="button">Charge the phone!</button>
+            <button id="btn-endless" class="pp-btn" type="button">Endless ∞ — generated rooms</button>
             <button id="btn-start-levels" class="pp-btn ghost" type="button">Choose a level</button>
           </article>
         </div>
