@@ -1,52 +1,115 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#141a3d">
   <title>Low Battery</title>
-  <meta name="theme-color" content="#060606">
-  <style>
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      height: 100dvh;
-      overflow: hidden;
-      background: #060606;
-    }
-    body {
-      position: fixed;
-      inset: 0;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-      -webkit-touch-callout: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-    #game {
-      position: absolute;
-      inset: 0;
-      display: block;
-      width: 100%;
-      height: 100%;
-      touch-action: none;
-      cursor: pointer;
-    }
-    /* invisible probe used to read the safe-area insets from script */
-    #safe-area {
-      position: fixed;
-      inset: 0;
-      visibility: hidden;
-      pointer-events: none;
-      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
-        env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
-    }
-  </style>
+  <script src="ui/pewplay-theme.js"></script>
+  <link rel="stylesheet" href="ui/pewplay-ui.css">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <canvas id="game" aria-label="Low Battery game"></canvas>
-  <div id="safe-area"></div>
+  <main id="app">
+    <section id="play" class="hidden" aria-label="Low Battery game">
+      <header id="head">
+        <div class="stat"><span class="stat-label">Level</span><span id="stat-level" class="stat-value">1 / 12</span></div>
+        <div class="stat battery-stat">
+          <span class="stat-label">Battery</span>
+          <span class="battery-wrap"><span id="battery-bar"><span id="battery-fill"></span></span><span id="stat-battery" class="stat-value">4%</span></span>
+        </div>
+        <div class="stat"><span class="stat-label">Moves left</span><span id="stat-moves" class="stat-value">7</span></div>
+        <div class="stat"><span class="stat-label">Score</span><span id="stat-score" class="stat-value">0</span></div>
+        <div class="topbar">
+          <button id="btn-undo" class="pp-iconbtn" type="button" aria-label="Undo move">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 10h9a7 7 0 0 1 0 14h-3" fill="none" stroke-width="2.4" stroke-linecap="round" transform="translate(0 -4)"/></svg>
+          </button>
+          <button id="btn-hint" class="pp-iconbtn" type="button" aria-label="Hint">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4" fill="none" stroke-width="2.2" stroke-linecap="round"/><path d="M12 3a6 6 0 0 1 3.5 10.9c-.7.5-1 1.2-1 2.1h-5c0-.9-.3-1.6-1-2.1A6 6 0 0 1 12 3z" fill="none" stroke-width="2"/></svg>
+          </button>
+          <button id="btn-restart" class="pp-iconbtn" type="button" aria-label="Restart level">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6" fill="none" stroke-width="2.4" stroke-linecap="round"/><path d="M20 3v5h-5" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button id="btn-levels" class="pp-iconbtn" type="button" aria-label="Choose level">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
+          </button>
+          <button id="btn-pause" class="pp-iconbtn" type="button" aria-label="Pause">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/></svg>
+          </button>
+          <button id="btn-sound" class="pp-iconbtn" type="button" aria-label="Sound on" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="stage">
+        <canvas id="game" width="960" height="560" role="img"
+          aria-label="Grid puzzle. Slide the plug in a direction; it keeps going until a wall, a crate or its own cable stops it. Reach the socket before the moves run out, and never touch a faulty outlet marked with a cross."></canvas>
+        <div id="banner" aria-hidden="true"></div>
+      </div>
+
+      <div id="tray" aria-label="Spare pieces">
+        <span id="tray-label">Spare pieces:</span>
+        <button id="tray-block" class="tray-btn hidden" type="button" aria-pressed="false">▦ Block <span id="tray-block-n"></span></button>
+        <button id="tray-arrow" class="tray-btn hidden" type="button" aria-pressed="false">➤ Arrow <span id="tray-arrow-n"></span></button>
+        <span id="arrow-dir" class="hidden" role="group" aria-label="Arrow direction">
+          <button type="button" data-dir="U" aria-label="Arrow up">▲</button>
+          <button type="button" data-dir="R" aria-label="Arrow right">▶</button>
+          <button type="button" data-dir="D" aria-label="Arrow down">▼</button>
+          <button type="button" data-dir="L" aria-label="Arrow left">◀</button>
+        </span>
+        <span id="tray-none">none on this level</span>
+      </div>
+
+      <p id="log" aria-live="polite">Slide the plug to the socket.</p>
+      <p id="hint">Swipe, tap a cell in line with the plug, or use <strong>arrow keys / WASD</strong>: the plug slides until a wall, a crate or <strong>its own cable</strong> stops it. Chevron tiles turn it, the <strong>⟳ recycler</strong> clears the cable, a <strong>⚡ switch</strong> opens the gates, and a <strong>✕ faulty outlet</strong> shorts it out. Spare pieces only fit on <strong>dashed mount points</strong>: pick a piece, then tap a mount. <strong>U</strong> undo, <strong>H</strong> hint, <strong>R</strong> restart, <strong>Esc</strong> pause, <strong>M</strong> sound.</p>
+    </section>
+
+    <section id="start" class="pp-start" aria-labelledby="start-title">
+      <div class="pp-start-inner">
+        <header class="pp-start-head">
+          <svg class="pp-icon" viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" rx="14" fill="#141a3d"/><rect x="8" y="18" width="30" height="16" rx="5" fill="none" stroke="#c8cede" stroke-width="3.5"/><rect x="11" y="21" width="7" height="10" rx="2" fill="#ff6b5e"/><rect x="39" y="23" width="5" height="6" rx="2" fill="#c8cede"/><path d="M14 40c6 5 16 5 24 0" fill="none" stroke="#2ee6c8" stroke-width="3.5" stroke-linecap="round"/></svg>
+          <div>
+            <h1 id="start-title" class="pp-start-title">Low Battery</h1>
+            <p class="pp-start-lead">Your phone is at 4% and the desk is a tangle of cables. Slide the plug through 12 rooms to the socket — then endless generated rooms. Every slide counts, and your own cable gets in the way.</p>
+          </div>
+        </header>
+        <div class="pp-modes">
+          <article class="pp-mode">
+            <svg class="pp-mode-art" preserveAspectRatio="xMidYMid meet" viewBox="0 0 480 150" aria-hidden="true"><rect width="480" height="150" fill="#141a3d"/><circle cx="60" cy="26" r="3" fill="#8ea2ff"/><circle cx="430" cy="30" r="2.5" fill="#8ea2ff"/><path d="M60 110 H210 V60 H330" fill="none" stroke="#2ee6c8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><rect x="330" y="38" width="52" height="46" rx="12" fill="#ffb454"/><rect x="346" y="52" width="7" height="18" rx="3" fill="#141a3d"/><rect x="360" y="52" width="7" height="18" rx="3" fill="#141a3d"/><rect x="38" y="92" width="44" height="36" rx="10" fill="#2ee6c8"/><rect x="82" y="100" width="16" height="6" rx="3" fill="#c8cede"/><rect x="82" y="112" width="16" height="6" rx="3" fill="#c8cede"/><path d="M120 40 l10 10M130 40 l-10 10" stroke="#ff6b5e" stroke-width="6" stroke-linecap="round"/><rect x="392" y="96" width="46" height="24" rx="6" fill="none" stroke="#c8cede" stroke-width="4"/><rect x="397" y="101" width="10" height="14" rx="2" fill="#ff6b5e"/><rect x="440" y="103" width="6" height="10" rx="2" fill="#c8cede"/></svg>
+            <h2 class="pp-mode-title">Slide, stop, plug in</h2>
+            <p class="pp-mode-text">Pick a direction and the plug slides until something stops it, leaving cable behind. Chevron tiles turn it, crates brake it once, the <strong>⟳ recycler</strong> clears the cable and a <strong>⚡ switch</strong> opens the gates — but a <strong>✕ faulty outlet</strong> ends the attempt. Spare blocks and arrows fit only on dashed mounts. <strong>Gentle</strong>: par +4 moves, endless undo and hints. <strong>Classic</strong>: par +2, 5 undos, 3 hints. <strong>Surge ×1.5</strong>: par +1, 2 undos, 1 hint. Finished the 12 rooms? <strong>Endless ∞</strong> generates fresh solver-checked rooms forever, bigger and trickier, with its own best score.</p>
+            <div class="pp-seg" role="group" aria-label="Mode">
+              <button type="button" data-mode="gentle">Gentle</button>
+              <button type="button" data-mode="classic">Classic</button>
+              <button type="button" data-mode="surge">Surge ×1.5</button>
+            </div>
+            <button id="btn-play" class="pp-btn primary" type="button">Charge the phone!</button>
+            <button id="btn-endless" class="pp-btn" type="button">Endless ∞ — generated rooms</button>
+            <button id="btn-start-levels" class="pp-btn ghost" type="button">Choose a level</button>
+          </article>
+        </div>
+        <p id="record" class="pp-start-foot"></p>
+      </div>
+    </section>
+
+    <div id="overlay" class="pp-overlay hidden">
+      <div class="pp-panel" role="dialog" aria-labelledby="ov-name">
+        <div class="pp-head">
+          <svg class="pp-icon" viewBox="0 0 52 52" aria-hidden="true"><rect width="52" height="52" rx="14" fill="#141a3d"/><rect x="8" y="18" width="30" height="16" rx="5" fill="none" stroke="#c8cede" stroke-width="3.5"/><rect x="11" y="21" width="7" height="10" rx="2" fill="#ff6b5e"/><rect x="39" y="23" width="5" height="6" rx="2" fill="#c8cede"/></svg>
+          <div id="ov-title" class="pp-eyebrow"></div>
+          <h2 id="ov-name" class="pp-title"></h2>
+        </div>
+        <p id="ov-text" class="pp-text"></p>
+        <div id="ov-levels" class="level-grid hidden"></div>
+        <div class="pp-actions">
+          <button id="ov-main" class="pp-btn primary" type="button">Continue</button>
+          <button id="ov-alt" class="pp-btn hidden" type="button">Retry</button>
+          <button id="ov-menu" class="pp-btn ghost" type="button">Back to start</button>
+        </div>
+      </div>
+    </div>
+  </main>
   <script src="game.js"></script>
 </body>
 </html>
