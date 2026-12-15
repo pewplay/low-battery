@@ -1,1856 +1,929 @@
-/*
- * Low Battery
- * A puzzle about untangling charging cables so your phone gets the power it needs.
- *
- * Rebuilt for PewPlay from "13% LOW" by Marvin (js13kGames 2024), released under
- * the MIT license (see LICENSE). Level design, pixel art, sound and rules come
- * from the original game; rendering, layout, input and menus were rewritten so
- * the game fills any screen and plays well with mouse, keyboard and touch.
- */
+/* Low Battery — PewPlay original. Slide the plug, mind your own cable. */
 (function () {
   'use strict';
 
-  const SLUG = 'low-battery';
+  var DIRS = { U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0] };
+  var DIR_NAME = { U: 'up', D: 'down', L: 'left', R: 'right' };
+  var ARROW_CH = { '^': 'U', 'v': 'D', '<': 'L', '>': 'R' };
 
-  /* ------------------------------------------------------------------ */
-  /*  Pixel art (11x11 sprites and a 5x7 font, '#' = filled pixel)       */
-  /* ------------------------------------------------------------------ */
-
-  const SPRITES = {
-    start: [
-      '....###....',
-      '.......#...',
-      '...###..#..',
-      '..#...#..#.',
-      '.#..#..#..#',
-      '#..#.#.#..#',
-      '#..#...#..#',
-      '.#..###..#.',
-      '..#.....#..',
-      '...#...#...',
-      '....###....',
-    ],
-    goal: [
-      '.....#.....',
-      '...........',
-      '###########',
-      '#.........#',
-      '#.###.###.#',
-      '#.###.###.#',
-      '#.###.###.#',
-      '#.........#',
-      '###########',
-      '...........',
-      '...........',
-    ],
-    button: [
-      '.....#.....',
-      '...........',
-      '..#######..',
-      '..#######..',
-      '..#######..',
-      '..#######..',
-      '..#######..',
-      '###########',
-      '##..#..#..#',
-      '#.#..#..#.#',
-      '##.#..#..##',
-    ],
-    recycle: [
-      '.#########.',
-      '#.........#',
-      '#...###...#',
-      '#..#...#..#',
-      '#.#.###.#.#',
-      '#.#.###.#.#',
-      '#.#.###.#.#',
-      '#..#...#..#',
-      '#...###...#',
-      '#.........#',
-      '.#########.',
-    ],
-    arrow: [
-      '#..##.....#',
-      '....##.....',
-      '.....##....',
-      '...#..##...',
-      '...##..##..',
-      '.....#..##.',
-      '...##..##..',
-      '...#..##...',
-      '.....##....',
-      '....##.....',
-      '#..##.....#',
-    ],
-    wall: [
-      '###########',
-      '##..#..#..#',
-      '#.#..#..#.#',
-      '#..#..#..##',
-      '##..#..#..#',
-      '#.#..#..#.#',
-      '#..#..#..##',
-      '##..#..#..#',
-      '#.#..#..#.#',
-      '#..#..#..##',
-      '###########',
-    ],
-    tempWall: [
-      '###########',
-      '##.#.#.#.##',
-      '#.#.#.#.#.#',
-      '##.#.#.#.##',
-      '#.#.#.#.#.#',
-      '##.#.#.#.##',
-      '#.#.#.#.#.#',
-      '##.#.#.#.##',
-      '#.#.#.#.#.#',
-      '##.#.#.#.##',
-      '###########',
-    ],
-    fail: [
-      '.#########.',
-      '##.......##',
-      '#.#.....#.#',
-      '#..#...#..#',
-      '#...###...#',
-      '#...###...#',
-      '#...###...#',
-      '#..#...#..#',
-      '#.#.....#.#',
-      '##.......##',
-      '.#########.',
-    ],
-    cableCorner: [
-      '#.........#',
-      '...........',
-      '#########..',
-      '..#..#..#..',
-      '#..#..#.#..',
-      '.#..#..##..',
-      '..#..#..#..',
-      '#..#..#.#..',
-      '###.#..##..',
-      '..#..#..#..',
-      '..#...#.#.#',
-    ],
-    cableStraight: [
-      '..#..#..#..',
-      '..##..#.#..',
-      '..#.#..##..',
-      '..#..#..#..',
-      '..#...#.#..',
-      '..##...##..',
-      '..#.#...#..',
-      '..#..#..#..',
-      '..#...#.#..',
-      '..##...##..',
-      '..#.#...#..',
-    ],
-    home: [
-      '....###....',
-      '...##.##...',
-      '..##...##..',
-      '.##..#..##.',
-      '##..###..##',
-      '#..##.##..#',
-      '##.#...#.##',
-      '.#.#...#.#.',
-      '.#.#####.#.',
-      '.#.......#.',
-      '.#########.',
-    ],
-    restart: [
-      '...........',
-      '..########.',
-      '..#......#.',
-      '#####..#.#.',
-      '.###..##.#.',
-      '..#..#.#.#.',
-      '....#..#.#.',
-      '.##.####.#.',
-      '.##......#.',
-      '..########.',
-      '...........',
-    ],
-    scrollButton: [
-      '#..#......#',
-      '....#......',
-      '.....#.....',
-      '......#....',
-      '.......#...',
-      '........#..',
-      '.......#...',
-      '......#....',
-      '.....#.....',
-      '....#......',
-      '#..#......#',
-    ],
-    hintArrowA: [
-      '...........',
-      '....#......',
-      '....##.....',
-      '....###....',
-      '########...',
-      '#########..',
-      '########...',
-      '....###....',
-      '....##.....',
-      '....#......',
-      '...........',
-    ],
-    hintArrowB: [
-      '...........',
-      '......#....',
-      '......##...',
-      '......###..',
-      '..########.',
-      '..#########',
-      '..########.',
-      '......###..',
-      '......##...',
-      '......#....',
-      '...........',
-    ],
-    plugA: [
-      '...........',
-      '..######...',
-      '###.#..##..',
-      '.#.#..#####',
-      '.##..#.#...',
-      '.#..#..#...',
-      '.#.#..##...',
-      '.##..#.####',
-      '###.#..##..',
-      '..######...',
-      '...........',
-    ],
-    plugB: [
-      '...........',
-      '..######...',
-      '###..#.##..',
-      '.#..#..####',
-      '.#.#..##...',
-      '.##..#.#...',
-      '.#..#..#...',
-      '.#.#..#####',
-      '###..#.##..',
-      '..######...',
-      '...........',
-    ],
-    sound: [
-      '#.......#..',
-      '##.....#...',
-      '###...#....',
-      '####.#.....',
-      '####.......',
-      '####.#####.',
-      '####.......',
-      '####.#.....',
-      '###...#....',
-      '##.....#...',
-      '#.......#..',
-    ],
-  };
-
-  const GLYPHS = {
-    ' ': ['.....', '.....', '.....', '.....', '.....', '.....', '.....'],
-    '%': ['##.##', '##.#.', '...#.', '.###.', '.#...', '.#.##', '##.##'],
-    '!': ['.###.', '.#.#.', '.#.#.', '.#.#.', '..#..', '.....', '..#..'],
-    '?': ['.###.', '#...#', '#...#', '...#.', '..#..', '.....', '..#..'],
-    '0': ['.###.', '##..#', '#.#.#', '#.#.#', '#.#.#', '#..##', '.###.'],
-    '1': ['..#..', '.##..', '..#..', '..#..', '..#..', '..#..', '.###.'],
-    '2': ['.###.', '#...#', '#...#', '..##.', '##...', '#...#', '#####'],
-    '3': ['.###.', '#...#', '#...#', '..##.', '#...#', '#...#', '.####'],
-    '4': ['#..#.', '#..#.', '#..#.', '#####', '...#.', '...#.', '...#.'],
-    '5': ['.###.', '#...#', '#....', '.###.', '....#', '#...#', '.###.'],
-    '6': ['.###.', '#...#', '#....', '####.', '#...#', '#...#', '.###.'],
-    '7': ['#####', '....#', '...#.', '..#..', '..#..', '..#..', '..#..'],
-    '8': ['.####', '#...#', '#...#', '.###.', '#...#', '#...#', '.###.'],
-    '9': ['.####', '#...#', '#...#', '.####', '....#', '....#', '....#'],
-    'A': ['.###.', '##.##', '#...#', '#...#', '#####', '##.##', '#...#'],
-    'B': ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
-    'C': ['.###.', '#...#', '#....', '#....', '#....', '#...#', '.###.'],
-    'D': ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
-    'E': ['#####', '#...#', '#....', '####.', '#....', '#...#', '#####'],
-    'F': ['#####', '#...#', '#....', '####.', '#....', '#....', '#....'],
-    'G': ['.###.', '#...#', '#....', '#.###', '#.#.#', '#...#', '.###.'],
-    'H': ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
-    'I': ['.###.', '..#..', '..#..', '..#..', '..#..', '..#..', '.###.'],
-    'J': ['....#', '....#', '....#', '....#', '.#..#', '.#..#', '..##.'],
-    'K': ['#...#', '#...#', '#..#.', '###..', '#..#.', '#...#', '#...#'],
-    'L': ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
-    'M': ['#...#', '##.##', '#.#.#', '#...#', '#...#', '#...#', '#...#'],
-    'N': ['#...#', '##..#', '#.#.#', '#..##', '#...#', '#...#', '#...#'],
-    'O': ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
-    'P': ['.###.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
-    'Q': ['.###.', '#...#', '#...#', '#...#', '#.#.#', '#..##', '#####'],
-    'R': ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
-    'S': ['.###.', '#...#', '#....', '.###.', '....#', '#...#', '.###.'],
-    'T': ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
-    'U': ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
-    'V': ['#...#', '#...#', '#...#', '#...#', '#...#', '.#.#.', '..#..'],
-    'W': ['#...#', '#...#', '#...#', '#...#', '#.#.#', '##.##', '#...#'],
-    'X': ['#...#', '#...#', '.#.#.', '..#..', '.#.#.', '#...#', '#...#'],
-    'Y': ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'],
-    'Z': ['#####', '#...#', '...#.', '..#..', '.#...', '#...#', '#####'],
-  };
-
-  // A few extra glyphs in the same style as the original font
-  // (and a plainer '!' that reads better at small sizes).
-  Object.assign(GLYPHS, {
-    '!': ['..#..', '..#..', '..#..', '..#..', '..#..', '.....', '..#..'],
-    '.': ['.....', '.....', '.....', '.....', '.....', '.##..', '.##..'],
-    '-': ['.....', '.....', '.....', '.###.', '.....', '.....', '.....'],
-  });
-
-  /* ------------------------------------------------------------------ */
-  /*  Colors                                                             */
-  /* ------------------------------------------------------------------ */
-
-  const COLOR = {
-    background: '#060606',
-    board: '#065279',
-    boardShadow: '#425066',
-    levelDone: '#549688',
-    levelHover: '#388e3c',
-    alarm: '#e61c5d',
-    charge: '#888800',
-    good: '#22aa77',
-    textMain: '#e29c45',
-    textShadow: '#a78e44',
-  };
-
-  /* ------------------------------------------------------------------ */
-  /*  Sprite sheets built at startup                                     */
-  /* ------------------------------------------------------------------ */
-
-  const PIXEL = 16; // source resolution of one art pixel
-
-  function makeSprite(rows, color, outline) {
-    const h = rows.length;
-    const w = rows[0].length;
-    const c = document.createElement('canvas');
-    c.width = w * PIXEL;
-    c.height = h * PIXEL;
-    const g = c.getContext('2d');
-    const on = (x, y) => y >= 0 && y < h && x >= 0 && x < w && rows[y][x] === '#';
-    g.fillStyle = color;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        if (!on(x, y)) continue;
-        g.fillRect(x * PIXEL, y * PIXEL, PIXEL, PIXEL);
-      }
-    }
-    if (outline) {
-      // Light edge on the outside of every filled pixel (the original "stroke" style).
-      g.strokeStyle = '#cccccc';
-      g.lineWidth = 5;
-      g.beginPath();
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          if (!on(x, y)) continue;
-          const X = x * PIXEL, Y = y * PIXEL;
-          if (!on(x - 1, y)) { g.moveTo(X, Y); g.lineTo(X, Y + PIXEL); }
-          if (!on(x + 1, y)) { g.moveTo(X + PIXEL, Y); g.lineTo(X + PIXEL, Y + PIXEL); }
-          if (!on(x, y - 1)) { g.moveTo(X, Y); g.lineTo(X + PIXEL, Y); }
-          if (!on(x, y + 1)) { g.moveTo(X, Y + PIXEL); g.lineTo(X + PIXEL, Y + PIXEL); }
-        }
-      }
-      g.stroke();
-    }
-    return c;
-  }
-
-  // Rotations used everywhere: right (0deg), left (180), up (270), down (90).
-  const ROTATIONS = [0, 180, 270, 90];
-
-  function rotateSprite(src, degrees) {
-    const c = document.createElement('canvas');
-    c.width = src.width;
-    c.height = src.height;
-    const g = c.getContext('2d');
-    g.translate(c.width / 2, c.height / 2);
-    g.rotate((degrees * Math.PI) / 180);
-    g.drawImage(src, -c.width / 2, -c.height / 2);
-    return c;
-  }
-
-  const fourWays = (rows, color) => {
-    const base = makeSprite(rows, color);
-    return ROTATIONS.map((a) => rotateSprite(base, a));
-  };
-
-  // Board tiles, indexed by the numbers used in the level maps.
-  const TILE = {
-    EMPTY: 0, START: 1, GOAL: 2, SWITCH: 3, RECYCLE: 4,
-    RIGHT: 5, LEFT: 6, UP: 7, DOWN: 8,
-    WALL: 9, CRACKED: 10, SHORT: 11,
-    // 12-15 cable corners, 16-19 straight cable pieces
-  };
-  const isPassable = (v) => v <= 8;
-
-  const TILES = [
-    null,
-    makeSprite(SPRITES.start, '#333333'),
-    makeSprite(SPRITES.goal, '#22aa77'),
-    makeSprite(SPRITES.button, '#333333'),
-    makeSprite(SPRITES.recycle, '#ffffff'),
-    ...fourWays(SPRITES.arrow, '#aa8844'),
-    makeSprite(SPRITES.wall, '#333333'),
-    makeSprite(SPRITES.tempWall, '#bbccbb'),
-    makeSprite(SPRITES.fail, '#aa0000'),
-    ...fourWays(SPRITES.cableCorner, '#221166'),
-    ...fourWays(SPRITES.cableStraight, '#221166'),
+  var LEVELS = [
+    { name: 'Desk Drawer', par: 3, tray: {}, tip: 'Slide the plug: it stops only when something blocks it.',
+      rows: ['.......', '.P..#..', '....#..', '.....S.', '......#'] },
+    { name: 'Sofa Gap', par: 4, tray: {}, tip: 'Walls are brakes. Plan where each slide will stop.',
+      rows: ['.........', '.P....##.', '.....#S..', '....###..', '........#'] },
+    { name: 'First Bend', par: 3, tray: {}, tip: 'Chevron tiles turn the plug as it passes.',
+      rows: ['......v..', '.#.......', '.#...#S#.', '.#.......', '.P.......'] },
+    { name: 'Spare Block', par: 3, tray: { block: 1 }, tip: 'Place the spare block on the dashed mount to brake the plug.',
+      rows: ['.........', '.P....#..', '.....#S#.', '....##...', '.......o.'] },
+    { name: 'Spare Arrow', par: 3, tray: { arrow: 1 }, tip: 'Place the spare arrow on the mount, pointing at the socket.',
+      rows: ['.........', '.P#...#..', '.#S#..#..', '.#.......', '..o......'] },
+    { name: 'Crate Expectations', par: 3, tray: {}, tip: 'A crate brakes the plug once, then breaks.',
+      rows: ['..........', '.P...##...', '......C...', '.#........', '....#S#...'] },
+    { name: 'Faulty Outlet', par: 5, tray: {}, tip: 'Never touch the crossed faulty outlet: it shorts the plug.',
+      rows: ['..........', '.P....#...', '.....#S#..', '.#.....#..', '..X.#..#..'] },
+    { name: 'Recycle Bin', par: 4, tray: {}, tip: 'Your cable blocks you. The recycler pad clears it away.',
+      rows: ['.......#..', '....#..R..', '.P......#.', '....#S#...', '...#.##...', '....#.....'] },
+    { name: 'Breaker Switch', par: 3, tray: {}, tip: 'Slide over the bolt switch to open the gates.',
+      rows: ['..........', '.P...G#S#.', '..#..G....', '..W..G..#.', '.#...G....'] },
+    { name: 'Tangle', par: 5, tray: { arrow: 1 }, tip: 'Crate brake, then a placed arrow. Mind the faulty outlet.',
+      rows: ['###########', '#P.....C###', '######.####', '####...#S##', '####.###.##', '####....oX#', '###########'] },
+    { name: 'Under the Rug', par: 11, tray: { block: 1 }, tip: 'Switch, recycler, spare block — then untangle your way back.',
+      rows: ['###########', '#P....G...#', '#####..##S#', '###W..#####', '###.#######', '###..Ro.###', '###########'] },
+    { name: 'Full Charge', par: 8, tray: { arrow: 1, block: 1 }, tip: 'Everything at once. The last room before full charge.',
+      rows: ['############', '#P......C..#', '#######.##G#', '#####W.o.#S#', '#####.##.###', '#####..R.oX#', '############'] }
   ];
 
-  const ICON = {
-    home: makeSprite(SPRITES.home, '#229977'),
-    restart: rotateSprite(makeSprite(SPRITES.restart, '#ffffff'), 180),
-    sound: makeSprite(SPRITES.sound, '#ffffff'),
-    scrollRight: makeSprite(SPRITES.scrollButton, '#ffffff'),
-    scrollLeft: rotateSprite(makeSprite(SPRITES.scrollButton, '#ffffff'), 180),
-    hintA: fourWays(SPRITES.hintArrowA, '#ffffff'),
-    hintB: fourWays(SPRITES.hintArrowB, '#ffffff'),
-    plugA: fourWays(SPRITES.plugA, '#221166'),
-    plugB: fourWays(SPRITES.plugB, '#221166'),
+  var MODES = {
+    gentle:  { label: 'Gentle',  slack: 4, undos: Infinity, hints: Infinity, mult: 1 },
+    classic: { label: 'Classic', slack: 2, undos: 5,        hints: 3,        mult: 1 },
+    surge:   { label: 'Surge',   slack: 1, undos: 2,        hints: 1,        mult: 1.5 }
   };
 
-  const FONT_MAIN = {};
-  const FONT_SHADOW = {};
-  for (const ch of Object.keys(GLYPHS)) {
-    FONT_MAIN[ch] = makeSprite(GLYPHS[ch], COLOR.textMain, true);
-    FONT_SHADOW[ch] = makeSprite(GLYPHS[ch], COLOR.textShadow, false);
-  }
-
-  /* ------------------------------------------------------------------ */
-  /*  Levels (21 mazes from the original game)                           */
-  /*  turns: how many times you may pick a direction                     */
-  /*  items: arrow/switch/block pieces you can drag onto empty cells     */
-  /* ------------------------------------------------------------------ */
-
-  const LEVELS = [
-    { turns: 1, items: [], map: [
-      [1, 0, 0, 0, 2],
-    ] },
-    { turns: 1, items: [5], map: [
-      [0, 0, 0, 0, 2],
-      [1, 0, 0, 0, 9],
-    ] },
-    { turns: 1, items: [5, 7, 5, 7, 5, 8], map: [
-      [1, 9, 0, 0, 0, 11, 2],
-      [0, 0, 0, 11, 0, 0, 0],
-    ] },
-    { turns: 1, items: [5, 5, 7, 8], map: [
-      [1, 0, 9, 0, 2],
-      [0, 0, 0, 0, 9],
-    ] },
-    { turns: 2, items: [5, 7], map: [
-      [8, 0, 0, 11, 0],
-      [0, 0, 0, 0, 0],
-      [0, 2, 0, 0, 0],
-      [0, 0, 0, 0, 6],
-      [0, 11, 0, 1, 0],
-    ] },
-    { turns: 2, items: [7, 9], map: [
-      [0, 0, 0, 0, 8],
-      [0, 0, 0, 11, 0],
-      [0, 0, 11, 2, 0],
-      [0, 0, 0, 11, 0],
-      [0, 1, 0, 0, 0],
-    ] },
-    { turns: 2, items: [6, 6, 10], map: [
-      [8, 0, 0, 0, 0],
-      [0, 0, 0, 0, 0],
-      [0, 0, 2, 9, 1],
-      [0, 0, 0, 0, 0],
-      [7, 0, 0, 0, 0],
-    ] },
-    { turns: 2, items: [9], map: [
-      [0, 0, 11, 0, 0, 0],
-      [0, 0, 0, 2, 0, 0],
-      [0, 1, 0, 0, 11, 0],
-    ] },
-    { turns: 3, items: [8], map: [
-      [0, 0, 10, 0, 0, 0],
-      [0, 0, 2, 0, 0, 0],
-      [0, 0, 0, 0, 1, 0],
-    ] },
-    { turns: 3, items: [7, 9], map: [
-      [11, 11, 0, 0, 6, 0],
-      [0, 0, 2, 0, 0, 10],
-      [0, 11, 10, 0, 0, 0],
-      [0, 0, 6, 0, 1, 0],
-    ] },
-    { turns: 3, items: [5, 6, 9], map: [
-      [0, 0, 0, 0, 0, 0],
-      [0, 11, 0, 0, 11, 0],
-      [0, 11, 10, 0, 2, 10],
-      [0, 11, 0, 0, 11, 0],
-      [1, 0, 0, 0, 0, 0],
-    ] },
-    { turns: 3, items: [5, 6, 7, 8], map: [
-      [0, 0, 10, 0, 0],
-      [0, 11, 2, 11, 0],
-      [0, 0, 11, 0, 0],
-      [0, 0, 0, 0, 0],
-      [0, 0, 0, 1, 0],
-    ] },
-    { turns: 2, items: [10], map: [
-      [0, 0, 9, 0, 0, 0],
-      [0, 9, 2, 9, 3, 0],
-      [0, 0, 9, 0, 0, 0],
-      [0, 0, 0, 0, 1, 0],
-    ] },
-    { turns: 4, items: [5, 3, 7], map: [
-      [0, 0, 0, 0, 0, 0, 0],
-      [0, 0, 8, 0, 0, 0, 0],
-      [0, 11, 2, 9, 0, 0, 0],
-      [0, 0, 9, 0, 0, 0, 0],
-      [0, 0, 0, 10, 0, 0, 1],
-    ] },
-    { turns: 4, items: [3, 7], map: [
-      [10, 4, 0, 10, 9, 0, 6],
-      [0, 0, 0, 9, 9, 0, 0],
-      [0, 0, 11, 0, 1, 11, 0],
-      [0, 2, 0, 0, 0, 0, 0],
-      [0, 11, 0, 0, 0, 0, 0],
-      [0, 0, 0, 0, 0, 0, 0],
-    ] },
-    { turns: 3, items: [5, 6, 7], map: [
-      [0, 0, 0, 0, 0, 0, 0],
-      [0, 0, 0, 9, 2, 9, 0],
-      [0, 0, 0, 0, 0, 4, 0],
-      [9, 0, 0, 0, 9, 0, 0],
-      [0, 1, 0, 0, 0, 0, 0],
-      [0, 0, 0, 11, 0, 3, 11],
-    ] },
-    { turns: 8, items: [4, 7, 10], map: [
-      [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-      [0, 1, 0, 9, 0, 0, 0, 6, 6, 6],
-      [0, 0, 0, 0, 0, 10, 0, 0, 9, 0],
-      [0, 0, 3, 0, 7, 0, 0, 9, 2, 0],
-      [0, 0, 0, 0, 0, 0, 0, 0, 9, 0],
-    ] },
-    { turns: 6, items: [7], map: [
-      [10, 0, 0, 0, 0, 0, 0, 0, 0],
-      [0, 0, 0, 9, 9, 9, 0, 0, 0],
-      [1, 0, 11, 5, 2, 6, 11, 0, 0],
-      [0, 0, 0, 9, 9, 9, 0, 0, 0],
-      [0, 4, 0, 0, 0, 0, 0, 3, 0],
-      [0, 0, 0, 0, 0, 10, 0, 0, 10],
-    ] },
-    { turns: 10, items: [], map: [
-      [0, 0, 0, 0, 0, 9, 0, 4, 0, 0],
-      [0, 0, 9, 0, 0, 0, 0, 0, 0, 0],
-      [0, 0, 0, 0, 1, 0, 9, 0, 0, 0],
-      [0, 2, 0, 0, 0, 0, 0, 0, 0, 0],
-      [0, 0, 0, 0, 0, 0, 0, 9, 0, 0],
-    ] },
-    { turns: 8, items: [7], map: [
-      [0, 0, 9, 0, 0, 0, 0, 0, 4, 0],
-      [0, 2, 0, 0, 0, 0, 9, 0, 0, 0],
-      [0, 0, 3, 0, 0, 9, 9, 0, 0, 0],
-      [0, 9, 0, 0, 0, 0, 9, 0, 1, 0],
-      [0, 0, 0, 0, 9, 0, 0, 0, 0, 0],
-    ] },
-    { turns: 15, items: [8], map: [
-      [0, 0, 0, 0, 0, 0, 0, 1, 0],
-      [0, 0, 0, 3, 0, 0, 0, 0, 0],
-      [9, 9, 9, 0, 0, 9, 9, 9, 9],
-      [0, 0, 9, 0, 0, 0, 11, 0, 9],
-      [0, 2, 9, 0, 0, 0, 9, 9, 9],
-      [0, 0, 9, 0, 4, 0, 0, 11, 9],
-      [11, 0, 9, 10, 0, 9, 9, 9, 9],
-    ] },
-  ];
-
-  // Short tutorial lines shown under the board when something new appears.
-  const CAPTIONS = {
-    0: ['TAP AN ARROW', 'TO PLUG IN'],
-    1: ['DRAG THE ARROW', 'ONTO THE BOARD'],
-    2: ['AVOID THE', 'RED SOCKETS'],
-    4: ['THE NUMBER SHOWS', 'TURNS LEFT'],
-    8: ['STRIPED BLOCKS', 'BREAK WHEN HIT'],
-    12: ['THE SWITCH', 'REMOVES ALL WALLS'],
-    14: ['THE RECYCLER', 'CLEARS THE BOARD'],
-  };
-
-  // Direction tiles 5..8 and the step each one moves the plug by.
-  const DIRS = { 5: [1, 0], 6: [-1, 0], 7: [0, -1], 8: [0, 1] };
-
-  /* ------------------------------------------------------------------ */
-  /*  Storage (keys prefixed with the game slug)                         */
-  /* ------------------------------------------------------------------ */
-
-  const store = {
-    get(key) {
-      try { return localStorage.getItem(SLUG + ':' + key); } catch (e) { return null; }
-    },
-    set(key, value) {
-      try { localStorage.setItem(SLUG + ':' + key, value); } catch (e) { /* storage unavailable */ }
-    },
-  };
-
-  let completed = (() => {
+  function $(id) { return document.getElementById(id); }
+  function store(k, v) {
     try {
-      const saved = JSON.parse(store.get('progress'));
-      if (Array.isArray(saved)) return LEVELS.map((_, i) => saved[i] ? 1 : 0);
-    } catch (e) { /* ignore broken save */ }
-    return LEVELS.map(() => 0);
-  })();
+      if (v === undefined) return localStorage.getItem('low-battery:' + k);
+      localStorage.setItem('low-battery:' + k, v);
+    } catch (e) { return null; }
+  }
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const batteryLevel = () =>
-    Math.round(13 + (87 * completed.filter(Boolean).length) / LEVELS.length);
+  // ---------- audio ----------
+  var AC = null, muted = store('muted') === '1';
+  function tone(f, dur, type, gain, slideTo, delay) {
+    if (muted) return;
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      if (AC.state === 'suspended') AC.resume();
+      var t = AC.currentTime + (delay || 0);
+      var o = AC.createOscillator(), g = AC.createGain();
+      o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
+      g.gain.setValueAtTime(gain || 0.08, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(AC.destination);
+      o.start(t); o.stop(t + dur + 0.02);
+    } catch (e) { /* no audio */ }
+  }
+  var sfx = {
+    slide: function () { tone(300, 0.16, 'sine', 0.045, 520); },
+    stop: function () { tone(150, 0.09, 'triangle', 0.09, 90); },
+    invalid: function () { tone(130, 0.12, 'square', 0.04, 90); },
+    crate: function () { tone(220, 0.1, 'square', 0.07, 60); tone(90, 0.14, 'triangle', 0.09, 50, 0.02); },
+    recycler: function () { tone(400, 0.28, 'sine', 0.07, 980); },
+    switchOn: function () { tone(660, 0.09, 'square', 0.05); tone(990, 0.14, 'square', 0.05, null, 0.09); },
+    place: function () { tone(520, 0.07, 'triangle', 0.07, 700); },
+    remove: function () { tone(700, 0.07, 'triangle', 0.06, 420); },
+    win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.22, 'triangle', 0.09, null, i * 0.11); }); },
+    fail: function () { tone(220, 0.4, 'sawtooth', 0.08, 55); }
+  };
 
-  /* ------------------------------------------------------------------ */
-  /*  Audio: looping chiptune and two sound effects (original data)      */
-  /* ------------------------------------------------------------------ */
+  // ---------- level parsing ----------
+  function parseLevel(def) {
+    var L = { name: def.name, par: def.par, tray: def.tray || {}, tip: def.tip,
+      W: def.rows[0].length, H: def.rows.length,
+      walls: {}, crates: {}, gates: {}, mounts: [], arrows: {}, faulty: {},
+      recyclers: {}, switches: {}, start: null, socket: null };
+    def.rows.forEach(function (row, y) {
+      row.split('').forEach(function (ch, x) {
+        var k = x + ',' + y;
+        if (ch === '#') L.walls[k] = 1;
+        else if (ch === 'C') L.crates[k] = 1;
+        else if (ch === 'G') L.gates[k] = 1;
+        else if (ch === 'o') L.mounts.push([x, y]);
+        else if (ARROW_CH[ch]) L.arrows[k] = ARROW_CH[ch];
+        else if (ch === 'X') L.faulty[k] = 1;
+        else if (ch === 'R') L.recyclers[k] = 1;
+        else if (ch === 'W') L.switches[k] = 1;
+        else if (ch === 'P') L.start = [x, y];
+        else if (ch === 'S') L.socket = [x, y];
+      });
+    });
+    return L;
+  }
 
-  const Sound = (() => {
-    let ac = null;
-    let master = null;
-    let muted = store.get('muted') === '1';
-    let section = 0;
-    let musicRunning = false;
+  function freshState(L) {
+    return { x: L.start[0], y: L.start[1], cable: [L.start[0] + ',' + L.start[1]],
+      broken: {}, gatesOpen: false, placed: {}, facing: 'R' };
+  }
+  function cloneState(st) {
+    var placed = {};
+    Object.keys(st.placed).forEach(function (k) { placed[k] = { kind: st.placed[k].kind, dir: st.placed[k].dir }; });
+    var broken = {};
+    Object.keys(st.broken).forEach(function (k) { broken[k] = 1; });
+    return { x: st.x, y: st.y, cable: st.cable.slice(), broken: broken,
+      gatesOpen: st.gatesOpen, placed: placed, facing: st.facing };
+  }
 
-    const NOTE = [0];
-    for (let i = 0; i < 50; i++) NOTE.push(130.81 * Math.pow(2, i / 12));
-
-    const WAVE = ['sawtooth', 'square', 'triangle', 'sine'];
-    const FIFTHS = [
-      [0, 13, 15, 17, 20, 22],
-      [0, 17, 19, 21, 24, 26],
-      [0, 20, 22, 24, 27, 29],
-      [0, 24, 26, 28, 31, 33],
-      [0, 27, 29, 31, 34, 36],
-    ];
-    // Each part: [wave, beat length, note length, voicings, melody, volume, attack]
-    const SONG = {
-      t: [
-        [1, 0.5, 0.5, [[0, 1, 3, 4, 5, 7, 8, 10, 12]],
-          [1, 0, 0, 1, 0, 2, 0, 0, 2, 3, 4, 5, 0, 0, 5, 4, 3, 0, 0, 2, 2, 0, 0, 0, 1, 1, 0], 0.1, 0.01],
-        [3, 1, 1, FIFTHS, [1, 0, 0, 0, 0, 3, 0, 0, 0, 0, 2, 0, 0, 3, 0, 1, 0, 0], 0.1, 0.01],
-      ],
-      b: [
-        [1, 0.5, 0.5, [[0, 1, 3, 4, 5, 7, 8, 10, 12]],
-          [0, 0, 6, 0, 4, 0, 5, 2, 6, 6, 0, 0, 4, 0, 0, 3, 0, 0, 6, 0, 4, 0, 5, 2,
-            2, 0, 4, 0, 6, 4, 0, 3, 2, 6, 0, 7, 6, 0, 3, 4], 0.1, 0.01],
-        [3, 1, 1, FIFTHS, [1, 0, 0, 1, 0, 3, 0, 0, 3, 0, 2, 0, 0, 3, 0, 1, 0, 0], 0.1, 0.01],
-      ],
-    };
-    const ORDER = ['b', 'b', 't', 'b', 't', 't'];
-
-    function pcm(f0, f1, attack, decay, sustain, release, duration, volume) {
-      const rate = 44600;
-      const n = Math.floor(rate * duration);
-      const data = new Float32Array(n);
-      for (let i = 0; i < n; i++) {
-        const t = i / rate;
-        const f = f0 + (f1 - f0) * (i / n);
-        let env;
-        if (t < attack) env = t / attack;
-        else if (t < attack + decay) env = 1 - (1 - sustain) * ((t - attack) / decay);
-        else if (t < attack + decay + duration - release) env = sustain;
-        else env = sustain * (1 - (t - attack - decay - duration + release) / release);
-        data[i] = env * volume * Math.sin(2 * Math.PI * f * t);
+  // Pure slide: returns {kind, path:[[x,y]...entered], events:[{t,x,y}], state}
+  function computeSlide(L, st0, dir) {
+    var st = cloneState(st0);
+    var cableSet = {};
+    st.cable.forEach(function (k) { cableSet[k] = 1; });
+    var path = [], events = [], moved = false, broke = false, d = dir;
+    while (true) {
+      var nx = st.x + DIRS[d][0], ny = st.y + DIRS[d][1], k = nx + ',' + ny;
+      if (nx < 0 || ny < 0 || nx >= L.W || ny >= L.H) break;
+      if (L.walls[k]) break;
+      if (L.gates[k] && !st.gatesOpen) break;
+      if (cableSet[k]) break;
+      if (st.placed[k] && st.placed[k].kind === 'block') break;
+      if (L.crates[k] && !st.broken[k]) {
+        st.broken[k] = 1; broke = true;
+        events.push({ t: 'crate', x: nx, y: ny });
+        break;
       }
-      return { rate, data };
-    }
-    const SFX = {
-      fail: pcm(NOTE[4], NOTE[1], 0.1, 1, 0, 0.5, 0.8, 0.5),
-      win: pcm(NOTE[5], NOTE[7], 0.1, 1, 0.4, 1, 0.5, 0.5),
-    };
-
-    function ensure() {
-      // Browsers only allow audio after a real user gesture (for touch that is
-      // the end of the tap), so wait until the page has been activated.
-      const ua = navigator.userActivation;
-      if (ua && !ua.hasBeenActive) return false;
-      if (!ac) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (!AC) return false;
-        ac = new AC();
-        master = ac.createGain();
-        master.gain.value = muted ? 0 : 0.8;
-        master.connect(ac.destination);
+      st.x = nx; st.y = ny; st.facing = d; moved = true;
+      st.cable.push(k); cableSet[k] = 1;
+      path.push([nx, ny]);
+      if (nx === L.socket[0] && ny === L.socket[1])
+        return { kind: 'win', path: path, events: events, state: st };
+      if (L.faulty[k]) {
+        events.push({ t: 'faulty', x: nx, y: ny });
+        return { kind: 'fail', path: path, events: events, state: st };
       }
-      if (ac.state === 'suspended' && !document.hidden) ac.resume();
-      return true;
+      if (L.recyclers[k]) {
+        st.cable = [k]; cableSet = {}; cableSet[k] = 1;
+        events.push({ t: 'recycler', x: nx, y: ny });
+      }
+      if (L.switches[k] && !st.gatesOpen) {
+        st.gatesOpen = true;
+        events.push({ t: 'switch', x: nx, y: ny });
+      }
+      var nd = null;
+      if (st.placed[k] && st.placed[k].kind === 'arrow') nd = st.placed[k].dir;
+      else if (L.arrows[k]) nd = L.arrows[k];
+      if (nd && nd !== d) { events.push({ t: 'arrow', x: nx, y: ny }); d = nd; }
+      else if (nd) d = nd;
     }
+    if (!moved && !broke) return { kind: 'noop', path: [], events: [], state: st0 };
+    return { kind: 'ok', path: path, events: events, state: st };
+  }
 
-    function playSection() {
-      const parts = SONG[ORDER[section]];
-      let last = null;
-      for (const [wave, beat, length, voicings, melody, volume, attack] of parts) {
-        let time = ac.currentTime + 0.05;
-        for (const step of melody) {
-          for (const chord of voicings) {
-            const osc = ac.createOscillator();
-            const gain = ac.createGain();
-            osc.connect(gain);
-            gain.connect(master);
-            osc.type = WAVE[wave];
-            osc.frequency.value = NOTE[chord[step]];
-            gain.gain.setValueAtTime(0, time);
-            gain.gain.linearRampToValueAtTime(volume, time + attack * beat);
-            gain.gain.exponentialRampToValueAtTime(0.01 * volume, time + length);
-            osc.start(time);
-            osc.stop(time + length);
-            last = osc;
+  // ---------- BFS solver (hints + par check) ----------
+  function placements(L, st) {
+    var cableSet = {};
+    st.cable.forEach(function (k) { cableSet[k] = 1; });
+    var fixed = {}, usedA = 0, usedB = 0;
+    Object.keys(st.placed).forEach(function (k) {
+      if (cableSet[k]) { fixed[k] = st.placed[k]; if (st.placed[k].kind === 'arrow') usedA++; else usedB++; }
+    });
+    var free = L.mounts.filter(function (m) { return !cableSet[m[0] + ',' + m[1]]; });
+    var out = [];
+    (function rec(i, chosen, na, nb) {
+      if (i === free.length) {
+        var p = {};
+        Object.keys(fixed).forEach(function (k) { p[k] = fixed[k]; });
+        chosen.forEach(function (c) { p[c[0]] = c[1]; });
+        out.push(p); return;
+      }
+      var k = free[i][0] + ',' + free[i][1];
+      rec(i + 1, chosen, na, nb);
+      if (nb + usedB < (L.tray.block || 0)) rec(i + 1, chosen.concat([[k, { kind: 'block', dir: '' }]]), na, nb + 1);
+      if (na + usedA < (L.tray.arrow || 0))
+        ['U', 'D', 'L', 'R'].forEach(function (d) { rec(i + 1, chosen.concat([[k, { kind: 'arrow', dir: d }]]), na + 1, nb); });
+    })(0, [], 0, 0);
+    return out;
+  }
+  function stateKey(st) {
+    var cable = st.cable.slice().sort().join(';');
+    var broken = Object.keys(st.broken).sort().join(';');
+    var placed = Object.keys(st.placed).sort().map(function (k) {
+      return k + st.placed[k].kind[0] + st.placed[k].dir;
+    }).join(';');
+    return st.x + ',' + st.y + '|' + cable + '|' + broken + '|' + (st.gatesOpen ? 1 : 0) + '|' + placed;
+  }
+  function solve(L, st0, cap) {
+    cap = cap || 300000;
+    var start = cloneState(st0);
+    var seen = {}, queue = [start];
+    seen[stateKey(start)] = null;
+    var parent = {};
+    while (queue.length) {
+      if (Object.keys(seen).length > cap) return null;
+      var st = queue.shift();
+      var configs = placements(L, st);
+      for (var ci = 0; ci < configs.length; ci++) {
+        var st2 = cloneState(st); st2.placed = configs[ci];
+        for (var di = 0; di < 4; di++) {
+          var d = 'UDLR'[di];
+          var r = computeSlide(L, st2, d);
+          if (r.kind === 'win') {
+            var path = [{ placed: configs[ci], dir: d }], cur = st;
+            while (seen[stateKey(cur)]) {
+              path.push(parent[stateKey(cur)]);
+              cur = seen[stateKey(cur)];
+            }
+            return path.reverse();
           }
-          time += beat;
-        }
-      }
-      // The last scheduled note of the last part closes the section.
-      last.onended = () => {
-        section = (section + 1) % ORDER.length;
-        playSection();
-      };
-    }
-
-    return {
-      start() {
-        if (!ensure()) return;
-        if (!musicRunning) {
-          musicRunning = true;
-          playSection();
-        }
-      },
-      play(name) {
-        if (!ac || muted) return;
-        const s = SFX[name];
-        const buffer = ac.createBuffer(1, s.data.length, s.rate);
-        buffer.copyToChannel(s.data, 0);
-        const src = ac.createBufferSource();
-        src.buffer = buffer;
-        src.connect(master);
-        src.start();
-      },
-      toggle() {
-        muted = !muted;
-        store.set('muted', muted ? '1' : '0');
-        if (master) master.gain.setTargetAtTime(muted ? 0 : 0.8, ac.currentTime, 0.02);
-      },
-      get muted() { return muted; },
-      pause() { if (ac && ac.state === 'running') ac.suspend(); },
-      resume() { if (ac && ac.state === 'suspended') ac.resume(); },
-      get state() { return ac ? ac.state : 'none'; },
-    };
-  })();
-
-  /* ------------------------------------------------------------------ */
-  /*  Canvas, layout and drawing helpers                                 */
-  /* ------------------------------------------------------------------ */
-
-  const canvas = document.getElementById('game');
-  const ctx = canvas.getContext('2d');
-  const insetProbe = document.getElementById('safe-area');
-
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const rand = (n) => Math.random() * n;
-
-  const L = {}; // current layout, in CSS pixels
-
-  function readInsets() {
-    const s = getComputedStyle(insetProbe);
-    return {
-      t: parseFloat(s.paddingTop) || 0,
-      r: parseFloat(s.paddingRight) || 0,
-      b: parseFloat(s.paddingBottom) || 0,
-      l: parseFloat(s.paddingLeft) || 0,
-    };
-  }
-
-  function computeLayout() {
-    const W = Math.max(1, window.innerWidth);
-    const H = Math.max(1, window.innerHeight);
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
-      canvas.width = Math.round(W * dpr);
-      canvas.height = Math.round(H * dpr);
-    }
-    const inset = readInsets();
-    const short = Math.min(W, H);
-    const B = Math.round(clamp(short * 0.1, 44, 64)); // touch-friendly button size
-    const pad = Math.round(clamp(short * 0.025, 8, 16));
-    const side = W >= H * 1.25; // toolbar in a column on wide screens
-
-    Object.assign(L, { W, H, dpr, inset, B, pad, side });
-
-    L.toolSlot = (i) => side
-      ? { x: inset.l + pad, y: inset.t + pad + i * (B + pad), w: B, h: B }
-      : { x: inset.l + pad + i * (B + pad), y: inset.t + pad, w: B, h: B };
-    L.batteryBox = { x: W - inset.r - pad - B, y: inset.t + pad, w: B, h: B };
-
-    L.content = side
-      ? { x0: inset.l + pad * 2 + B, x1: W - inset.r - pad * 2 - B, y0: inset.t + pad, y1: H - inset.b - pad }
-      : { x0: inset.l + pad, x1: W - inset.r - pad, y0: inset.t + pad * 2 + B, y1: H - inset.b - pad };
-
-    layoutBoard();
-    layoutMenu();
-  }
-
-  // Size of glyph cells: height h, width 5/7 h, advance 6/7 h.
-  const textWidth = (str, h) => (str.length * 6 - 1) * h / 7;
-
-  function drawText(str, cx, y, h, alpha = 1) {
-    const adv = (h * 6) / 7;
-    const gw = (h * 5) / 7;
-    let x = cx - textWidth(str, h) / 2;
-    const shadow = Math.max(1, h * 0.09);
-    ctx.save();
-    ctx.globalAlpha *= alpha;
-    for (const raw of str) {
-      const ch = GLYPHS[raw] ? raw : ' ';
-      if (ch !== ' ') {
-        ctx.drawImage(FONT_SHADOW[ch], x + shadow, y + shadow, gw, h);
-        ctx.drawImage(FONT_MAIN[ch], x, y, gw, h);
-      }
-      x += adv;
-    }
-    ctx.restore();
-  }
-
-  function roundRect(x, y, w, h, r) {
-    r = Math.min(r, w / 2, h / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-  }
-
-  function panel(x, y, w, h, r, color = COLOR.board, shadowColor = COLOR.boardShadow) {
-    const off = Math.max(3, Math.min(w, h) * 0.04, r * 0.4);
-    ctx.fillStyle = shadowColor;
-    roundRect(x + off, y + off, w, h, r);
-    ctx.fill();
-    ctx.fillStyle = color;
-    roundRect(x, y, w, h, r);
-    ctx.fill();
-  }
-
-  // Battery outline with a nub, filled to `level` percent.
-  function drawBattery(x, y, w, h, level, fillColor, outline = '#888888') {
-    const lw = Math.max(2, h * 0.08);
-    const nub = w * 0.08;
-    ctx.save();
-    ctx.lineWidth = lw;
-    ctx.strokeStyle = outline;
-    roundRect(x, y, w - nub, h, h * 0.18);
-    ctx.stroke();
-    ctx.fillStyle = outline;
-    roundRect(x + w - nub + lw * 0.4, y + h * 0.3, nub - lw * 0.4, h * 0.4, nub * 0.3);
-    ctx.fill();
-    const inner = lw * 1.4;
-    const fw = Math.max(0, (w - nub - inner * 2) * clamp(level / 100, 0, 1));
-    ctx.fillStyle = fillColor;
-    roundRect(x + inner, y + inner, fw, h - inner * 2, h * 0.08);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  /* ------------------------------------------------------------------ */
-  /*  Background effects                                                 */
-  /* ------------------------------------------------------------------ */
-
-  const Network = {
-    dots: [],
-    hue: rand(360),
-    reset() {
-      const n = Math.round(clamp((L.W * L.H) / 9000, 40, 130));
-      this.dots = [];
-      for (let i = 0; i < n; i++) {
-        this.dots.push({
-          x: rand(L.W), y: rand(L.H), size: rand(3) + 2,
-          vx: rand(1) - 0.5, vy: rand(1) - 0.5,
-        });
-      }
-    },
-    update() {
-      if (!this.dots.length) this.reset();
-      for (const d of this.dots) {
-        d.x += d.vx;
-        d.y += d.vy;
-        if (d.x < 0) d.x = L.W;
-        if (d.x > L.W) d.x = 0;
-        if (d.y < 0) d.y = L.H;
-        if (d.y > L.H) d.y = 0;
-      }
-    },
-    draw() {
-      const dots = this.dots;
-      ctx.save();
-      ctx.fillStyle = '#bbbbbb';
-      for (const d of dots) {
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, d.size, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      for (let i = 0; i < dots.length; i++) {
-        for (let j = i + 1; j < dots.length; j++) {
-          const a = dots[i], b = dots[j];
-          const dist = Math.hypot(a.x - b.x, a.y - b.y);
-          if (dist >= 100) continue;
-          const alpha = 1 - dist / 100;
-          const hue = this.hue + rand(60) - 30;
-          const grad = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
-          grad.addColorStop(0, `hsla(${hue},70%,60%,${alpha * 0.5})`);
-          grad.addColorStop(0.3, `hsla(${hue},100%,80%,${alpha})`);
-          grad.addColorStop(1, `hsla(${hue},70%,60%,${alpha * 0.5})`);
-          ctx.strokeStyle = grad;
-          ctx.lineWidth = 2 * alpha;
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          if (rand(1) < 0.05) {
-            // the occasional spark
-            ctx.lineWidth = 3 * alpha;
-            ctx.quadraticCurveTo((a.x + b.x) / 2 + rand(10), (a.y + b.y) / 2 + rand(10), b.x, b.y);
-          } else {
-            ctx.lineTo(b.x, b.y);
+          if (r.kind === 'ok' && !seen[stateKey(r.state)]) {
+            seen[stateKey(r.state)] = st;
+            parent[stateKey(r.state)] = { placed: configs[ci], dir: d };
+            queue.push(r.state);
           }
-          ctx.stroke();
-        }
-      }
-      ctx.restore();
-    },
-  };
-
-  const Rain = {
-    drops: [],
-    update() {
-      if (!this.drops.length) {
-        for (let i = 0; i < 60; i++) {
-          this.drops.push({ x: rand(L.W), y: rand(L.H), len: rand(20) + 10, speed: rand(5) + 2, alpha: rand(0.5) + 0.2 });
-        }
-      }
-      for (const d of this.drops) {
-        d.y += d.speed;
-        if (d.y > L.H) {
-          d.y = -d.len;
-          d.x = rand(L.W);
-        }
-      }
-    },
-    draw() {
-      ctx.save();
-      ctx.lineWidth = 2;
-      for (const d of this.drops) {
-        ctx.strokeStyle = `rgba(255,255,255,${d.alpha})`;
-        ctx.beginPath();
-        ctx.moveTo(d.x, d.y);
-        ctx.lineTo(d.x, d.y + d.len);
-        ctx.stroke();
-      }
-      ctx.restore();
-    },
-  };
-
-  /* ------------------------------------------------------------------ */
-  /*  Game state                                                         */
-  /* ------------------------------------------------------------------ */
-
-  const game = {
-    scene: 'title', // title | menu | play | end
-    level: 0,
-    frame: 0,
-  };
-
-  // Title screen
-  const TITLE = 'LOW BATTERY';
-  const title = {
-    letters: [],
-    leaving: 0, // frames since the player tapped
-    pulse: 0,
-    pulseUp: true,
-  };
-  function resetTitle() {
-    title.leaving = 0;
-    title.letters = [...TITLE].map(() => ({ x: rand(L.W), y: rand(L.H), sx: rand(L.W), sy: rand(L.H), a: 1 }));
-  }
-
-  // Level state
-  const play = {
-    map: [],
-    cols: 0,
-    rows: 0,
-    turns: 0,
-    items: [],
-    scroll: 0,
-    slots: 1,
-    plug: null,
-    intro: null,  // fade-in transition
-    ending: null, // { kind: 'win' | 'fail', t }
-    drag: null,   // { kind, x, y, pointerId, touch }
-    shorted: false,
-  };
-
-  function newPlug(x, y) {
-    return {
-      cell: { x, y },     // cell the plug is heading to / sits in
-      prev: { x, y },     // cell it came from
-      pos: { x, y },      // drawn position in cell units
-      step: { x: 0, y: 0 },
-      direction: 1,       // tile value read when entering a cell (>= 9 means "stopped")
-      prevDir: 8,         // previous heading (5..8), used to pick cable pieces
-      curDir: 7,          // current heading (5..8)
-      moving: false,
-      moveTimer: 0,       // 0..1 progress of the current cell step
-    };
-  }
-
-  function loadLevel(index) {
-    const lvl = LEVELS[index];
-    game.level = index;
-    game.scene = 'play';
-    play.map = lvl.map.map((row) => row.slice());
-    play.rows = lvl.map.length;
-    play.cols = Math.max(...lvl.map.map((r) => r.length));
-    play.turns = lvl.turns;
-    play.items = lvl.items.slice();
-    play.slots = play.cols - 4;
-    play.scroll = 0;
-    play.drag = null;
-    play.ending = null;
-    play.shorted = false;
-    let sx = 0, sy = 0;
-    lvl.map.forEach((row, y) => row.forEach((v, x) => { if (v === TILE.START) { sx = x; sy = y; } }));
-    play.plug = newPlug(sx, sy);
-    play.intro = { t: 0 };
-    layoutBoard();
-  }
-
-  function goMenu() {
-    game.scene = 'menu';
-    play.drag = null;
-    layoutMenu();
-  }
-
-  function goTitle() {
-    game.scene = 'title';
-    resetTitle();
-  }
-
-  /* ---------------------------- layouts ----------------------------- */
-
-  function layoutBoard() {
-    if (!L.W || game.scene !== 'play') return;
-    const c = L.content;
-    const cw = c.x1 - c.x0;
-    const ch = c.y1 - c.y0;
-    const caption = CAPTIONS[game.level];
-    let capH = 0, capSize = 0;
-    if (caption) {
-      const longest = Math.max(...caption.map((s) => s.length));
-      capSize = Math.floor(Math.min(clamp(Math.min(L.W, L.H) * 0.035, 12, 30), (cw * 0.95) / (longest * 6 / 7)));
-      capH = caption.length * capSize * 1.6 + capSize * 0.6;
-    }
-    // Fit [inventory row + gap + board + shadow] in the free area. A board that is
-    // much wider than the screen allows (tall phones) is shown turned a quarter
-    // turn clockwise: same puzzle, bigger cells.
-    const fit = (rot) => {
-      const dc = rot ? play.rows : play.cols; // displayed columns
-      const dr = rot ? play.cols : play.rows; // displayed rows
-      const invCols = Math.max(5, dc);
-      const maxGrid = clamp(Math.min(L.W, L.H) * 0.17, 90, 180);
-      const grid = Math.floor(Math.min(cw / (Math.max(dc, invCols) + 0.4), (ch - capH) / (dr + 1.55), maxGrid));
-      return { rot, dc, dr, invCols, grid };
-    };
-    const straight = fit(false);
-    const turned = fit(true);
-    const f = turned.grid > straight.grid * 1.12 ? turned : straight;
-    const grid = f.grid;
-    const blockH = grid * (f.dr + 1.55) + capH;
-    const top = c.y0 + (ch - blockH) / 2;
-    const cx = (c.x0 + c.x1) / 2;
-    Object.assign(L, { grid, rot: f.rot, dc: f.dc, dr: f.dr, invCols: f.invCols });
-    play.slots = f.invCols - 4;
-    play.scroll = Math.max(0, Math.min(play.scroll, play.items.length - play.slots));
-    L.ox = Math.round(cx - (f.dc * grid) / 2);
-    L.invX = Math.round(cx - (f.invCols * grid) / 2);
-    L.invY = Math.round(top);
-    L.oy = Math.round(top + grid * 1.25);
-    L.capY = L.oy + f.dr * grid + grid * 0.3 + capSize * 0.6;
-    L.capSize = capSize;
-  }
-
-  // Board cell (x, y) -> displayed point, in cell units (handles the quarter turn).
-  function toDisplay(bx, by) {
-    return L.rot ? { x: play.rows - by, y: bx } : { x: bx, y: by };
-  }
-
-  // Screen pixel -> board cell (may be outside the board).
-  function boardCellAt(px, py) {
-    const dx = Math.floor((px - L.ox) / L.grid);
-    const dy = Math.floor((py - L.oy) / L.grid);
-    return L.rot ? { x: dy, y: play.rows - 1 - dx } : { x: dx, y: dy };
-  }
-
-  // Draw a sprite, turned with the board when needed.
-  function drawTurned(img, x, y, s) {
-    if (!L.rot) {
-      ctx.drawImage(img, x, y, s, s);
-      return;
-    }
-    ctx.save();
-    ctx.translate(x + s / 2, y + s / 2);
-    ctx.rotate(Math.PI / 2);
-    ctx.drawImage(img, -s / 2, -s / 2, s, s);
-    ctx.restore();
-  }
-
-  function layoutMenu() {
-    if (!L.W) return;
-    const c = L.content;
-    const cw = c.x1 - c.x0;
-    const ch = c.y1 - c.y0;
-    const titleH = Math.floor(Math.min(34, (cw * 0.9) / (12 * 6 / 7), ch * 0.08));
-    let best = null;
-    for (let cols = 3; cols <= 7; cols++) {
-      const rows = Math.ceil(LEVELS.length / cols);
-      const size = Math.min(cw / (cols * 1.2), (ch - titleH * 2.4) / (rows * 1.2), clamp(Math.min(L.W, L.H) * 0.15, 90, 150));
-      if (!best || size > best.size) best = { cols, rows, size };
-    }
-    const size = Math.floor(best.size);
-    const gap = size * 0.2;
-    const gridW = best.cols * size + (best.cols - 1) * gap;
-    const gridH = best.rows * size + (best.rows - 1) * gap;
-    const top = c.y0 + (ch - gridH - titleH * 2.4) / 2;
-    L.menuTitleY = top;
-    L.menuTitleH = titleH;
-    L.menuButtons = LEVELS.map((_, i) => ({
-      x: (c.x0 + c.x1) / 2 - gridW / 2 + (i % best.cols) * (size + gap),
-      y: top + titleH * 2.4 + Math.floor(i / best.cols) * (size + gap),
-      w: size,
-      h: size,
-    }));
-  }
-
-  /* -------------------------- toolbar ------------------------------- */
-
-  function toolbarButtons() {
-    const ids = {
-      title: ['sound'],
-      menu: ['home', 'sound'],
-      play: ['home', 'restart', 'sound'],
-      end: ['home', 'sound'],
-    }[game.scene];
-    return ids.map((id, i) => ({ id, ...L.toolSlot(i) }));
-  }
-
-  function pressToolbar(id) {
-    if (id === 'sound') {
-      Sound.toggle();
-    } else if (id === 'home') {
-      if (game.scene === 'menu') goTitle();
-      else goMenu();
-    } else if (id === 'restart') {
-      if (!play.ending || play.ending.kind === 'fail') loadLevel(game.level);
-    }
-  }
-
-  /* ------------------------ plug movement --------------------------- */
-  // A faithful port of the original movement rules, run at 60 steps/sec.
-
-  const MAP_CORNER = { '-3': 0, '3': 1, '2': 2, '-2': 3 };
-  const MAP_CORNER_LEFT = { '1': 0, '-1': 1, '-2': 2, '2': 3 };
-
-  const inside = (x, y) => x >= 0 && y >= 0 && x < play.cols && y < play.rows;
-  const tileAt = (x, y) => (play.map[y] && play.map[y][x] !== undefined ? play.map[y][x] : 0);
-
-  function plugIdle() {
-    const p = play.plug;
-    return p && !p.moving && p.step.x === 0 && p.step.y === 0 && p.direction >= 9;
-  }
-
-  function canTurn(dir) {
-    if (!plugIdle() || play.turns <= 0 || play.ending) return false;
-    const [dx, dy] = DIRS[dir];
-    const x = play.plug.cell.x + dx, y = play.plug.cell.y + dy;
-    return inside(x, y) && isPassable(tileAt(x, y));
-  }
-
-  function turn(dir) {
-    if (!canTurn(dir)) return false;
-    const p = play.plug;
-    p.direction = dir;
-    p.curDir = dir;
-    play.turns -= 1;
-    return true;
-  }
-
-  function cablePiece(p) {
-    if (p.prevDir === p.curDir) return p.curDir <= 6 ? 18 : 16;
-    const diff = String(p.prevDir - p.curDir);
-    const idx = (p.prevDir === 6 || p.curDir === 6) ? MAP_CORNER_LEFT[diff] : MAP_CORNER[diff];
-    return idx === undefined ? 17 : 12 + idx;
-  }
-
-  function updatePlug() {
-    const p = play.plug;
-    const still = p.step.x === 0 && p.step.y === 0;
-
-    if (still && p.direction >= 9 && play.turns <= 0 && !p.moving) {
-      if (!play.ending) {
-        play.ending = { kind: 'fail', t: 0 };
-        Sound.play('fail');
-      }
-      return;
-    }
-
-    if (DIRS[p.direction]) {
-      p.step = { x: DIRS[p.direction][0], y: DIRS[p.direction][1] };
-      p.curDir = p.direction;
-    } else if (p.direction === TILE.RECYCLE) {
-      p.step = { x: 0, y: 0 };
-    }
-
-    const tx = p.cell.x + p.step.x;
-    const ty = p.cell.y + p.step.y;
-    if (inside(tx, ty)) {
-      if (!p.moving) {
-        const t = tileAt(tx, ty);
-        if (isPassable(t)) {
-          p.prev = { ...p.cell };
-          p.cell = { x: tx, y: ty };
-          p.moving = true;
-        } else {
-          const moving = p.step.x !== 0 || p.step.y !== 0;
-          // Red sockets and straight cable pieces short-circuit the plug;
-          // cable corners are safe to bump into.
-          if ((t === TILE.SHORT || t === 16 || t === 18) && moving) {
-            play.turns = 0;
-            play.shorted = true;
-          }
-          if (t === TILE.CRACKED) play.map[ty][tx] = TILE.EMPTY;
-          p.step = { x: 0, y: 0 };
-          p.direction = 9;
-        }
-      }
-    } else {
-      p.direction = 9;
-      p.step = { x: 0, y: 0 };
-    }
-
-    if (p.moving) {
-      const piece = cablePiece(p);
-      play.map[p.prev.y][p.prev.x] = piece;
-      p.pos.x += (p.cell.x - p.pos.x) * p.moveTimer;
-      p.pos.y += (p.cell.y - p.pos.y) * p.moveTimer;
-      if (p.moveTimer < 1) {
-        p.moveTimer = Math.min(1, p.moveTimer + 0.1);
-      } else {
-        // arrived in the new cell
-        p.direction = tileAt(p.cell.x, p.cell.y);
-        p.prevDir = p.curDir;
-        play.map[p.cell.y][p.cell.x] = piece;
-
-        if (p.direction === TILE.RECYCLE) {
-          const orig = LEVELS[game.level].map;
-          play.map = orig.map((row) => row.map((v) => (v === TILE.RECYCLE ? 0 : v)));
-        }
-        if (p.direction === TILE.SWITCH) {
-          play.map = play.map.map((row) => row.map((v) => (v === TILE.WALL ? 0 : v)));
-        }
-        if (p.direction === TILE.GOAL) {
-          p.step = { x: 0, y: 0 };
-          win();
-        }
-        p.moving = false;
-        p.moveTimer = 0;
-        p.pos = { ...p.cell };
-      }
-    }
-  }
-
-  function win() {
-    if (play.ending) return;
-    Sound.play('win');
-    completed[game.level] = 1;
-    store.set('progress', JSON.stringify(completed));
-    play.ending = { kind: 'win', t: 0 };
-    play.drag = null;
-  }
-
-  const INTRO_FRAMES = 70;
-  const ENDING_FRAMES = 95;
-
-  function updatePlay() {
-    if (play.intro) {
-      play.intro.t++;
-      if (play.intro.t >= INTRO_FRAMES) play.intro = null;
-    }
-    updatePlug();
-    if (play.ending) {
-      play.ending.t++;
-      if (play.ending.t >= ENDING_FRAMES) {
-        if (play.ending.kind === 'win') {
-          if (game.level + 1 >= LEVELS.length) {
-            game.scene = 'end';
-            game.endShown = game.frame;
-          } else {
-            loadLevel(game.level + 1);
-          }
-        } else {
-          loadLevel(game.level);
         }
       }
     }
-  }
-
-  /* --------------------------- inventory ---------------------------- */
-
-  function visibleItems() {
-    const start = play.items.length > play.slots ? play.scroll : 0;
-    return play.items.slice(start, start + play.slots).map((kind, i) => ({ kind, index: start + i, slot: i }));
-  }
-
-  const invRect = (cellIndex) => {
-    const g = L.grid;
-    return { x: L.invX + cellIndex * g, y: L.invY, w: g, h: g };
-  };
-
-  function dragTarget(d) {
-    // the cell under the centre of the dragged piece (lifted above a finger)
-    const cell = boardCellAt(d.x, d.y - (d.touch ? L.grid * 0.75 : 0));
-    if (inside(cell.x, cell.y) && tileAt(cell.x, cell.y) === TILE.EMPTY) return cell;
     return null;
   }
 
-  /* ------------------------------------------------------------------ */
-  /*  Drawing                                                            */
-  /* ------------------------------------------------------------------ */
+  // ---------- game state ----------
+  var canvas = $('game'), ctx = canvas.getContext('2d');
+  var mode = MODES[store('mode')] ? store('mode') : 'classic';
+  var unlocked = Math.max(1, Math.min(13, parseInt(store('unlocked') || '1', 10) || 1));
+  var score = parseInt(store('score') || '0', 10) || 0;
+  var best = {};
+  try { best = JSON.parse(store('best') || '{}') || {}; } catch (e) { best = {}; }
 
-  function drawToolbar() {
-    for (const b of toolbarButtons()) {
-      const hover = pointer.inside && !pointer.touch && hit(b, pointer.x, pointer.y);
-      ctx.save();
-      ctx.fillStyle = hover ? 'rgba(66,80,102,0.95)' : 'rgba(66,80,102,0.6)';
-      roundRect(b.x, b.y, b.w, b.h, b.w * 0.22);
-      ctx.fill();
-      const m = b.w * 0.17;
-      const icon = b.id === 'home' ? ICON.home : b.id === 'restart' ? ICON.restart : ICON.sound;
-      if (b.id === 'sound' && Sound.muted) ctx.globalAlpha = 0.35;
-      ctx.drawImage(icon, b.x + m, b.y + m, b.w - m * 2, b.h - m * 2);
-      if (b.id === 'sound' && Sound.muted) {
-        ctx.globalAlpha = 1;
-        ctx.strokeStyle = COLOR.alarm;
-        ctx.lineWidth = Math.max(3, b.w * 0.08);
-        ctx.lineCap = 'round';
+  var levelIdx = 0, L = null, st = null, moves = 0, budget = 0;
+  var undosLeft = 0, hintsLeft = 0, history = [], playing = false, animating = false;
+  var selectedPiece = null, arrowDir = 'U', hintMark = null, flash = {};
+  var plugPx = null; // animated pixel position {x,y} in cell units
+
+  function batteryFor(idx) { return 4 + idx * 8; }
+  function save() {
+    store('mode', mode); store('unlocked', String(unlocked));
+    store('score', String(score)); store('best', JSON.stringify(best));
+    store('muted', muted ? '1' : '0');
+  }
+  function log(msg) { $('log').textContent = msg; }
+  function banner(msg) {
+    var b = $('banner'); b.textContent = msg; b.classList.add('show');
+    setTimeout(function () { b.classList.remove('show'); }, reduced ? 500 : 1100);
+  }
+
+  function trayRemaining(kind) {
+    var used = 0;
+    Object.keys(st.placed).forEach(function (k) { if (st.placed[k].kind === kind) used++; });
+    return (L.tray[kind] || 0) - used;
+  }
+
+  function updateHud() {
+    $('stat-level').textContent = (levelIdx + 1) + ' / 12 · ' + L.name;
+    var pct = batteryFor(levelIdx);
+    $('stat-battery').textContent = pct + '%';
+    var fill = $('battery-fill');
+    fill.style.width = pct + '%';
+    fill.style.background = pct < 25 ? '#ff6b5e' : pct < 60 ? '#ffb454' : '#2ee6c8';
+    $('stat-moves').textContent = String(Math.max(0, budget - moves));
+    $('stat-score').textContent = String(score);
+    var hasBlock = (L.tray.block || 0) > 0, hasArrow = (L.tray.arrow || 0) > 0;
+    $('tray-block').classList.toggle('hidden', !hasBlock);
+    $('tray-arrow').classList.toggle('hidden', !hasArrow);
+    $('tray-none').classList.toggle('hidden', hasBlock || hasArrow);
+    $('arrow-dir').classList.toggle('hidden', !(hasArrow && selectedPiece === 'arrow'));
+    if (hasBlock) {
+      $('tray-block-n').textContent = '× ' + trayRemaining('block');
+      $('tray-block').disabled = trayRemaining('block') <= 0 && selectedPiece !== 'block';
+      $('tray-block').setAttribute('aria-pressed', selectedPiece === 'block' ? 'true' : 'false');
+    }
+    if (hasArrow) {
+      $('tray-arrow-n').textContent = '× ' + trayRemaining('arrow');
+      $('tray-arrow').disabled = trayRemaining('arrow') <= 0 && selectedPiece !== 'arrow';
+      $('tray-arrow').setAttribute('aria-pressed', selectedPiece === 'arrow' ? 'true' : 'false');
+    }
+    Array.prototype.forEach.call($('arrow-dir').querySelectorAll('button'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-dir') === arrowDir ? 'true' : 'false');
+    });
+    $('btn-undo').style.opacity = history.length && undosLeft > 0 ? '1' : '0.45';
+    $('btn-hint').style.opacity = hintsLeft > 0 ? '1' : '0.45';
+    $('btn-sound').setAttribute('aria-pressed', muted ? 'false' : 'true');
+    $('btn-sound').setAttribute('aria-label', muted ? 'Sound off' : 'Sound on');
+  }
+
+  // ---------- rendering ----------
+  function palette() {
+    var light = document.documentElement.getAttribute('data-theme') === 'light';
+    return light ? {
+      floorA: '#e8f0fc', floorB: '#d8e6f8', wall: '#5a6b8c', wallTop: '#7d90b5',
+      cable: '#0aa68c', cableEdge: '#06755f', plug: '#0aa68c', plugFace: '#ffffff',
+      socket: '#f59e0b', socketSlot: '#7c4a03', crate: '#d99a4e', crateLine: '#9a6524',
+      gate: '#8a93a8', faulty: '#e5484d', recycler: '#0aa68c', switchPad: '#7c5cff',
+      mount: '#5a6b8c', arrowTile: '#7c5cff', placed: '#0aa68c', blockPiece: '#5a6b8c',
+      hint: '#f59e0b', grid: 'rgba(90,107,140,.25)'
+    } : {
+      floorA: '#232a52', floorB: '#1d2447', wall: '#39406e', wallTop: '#4d5790',
+      cable: '#2ee6c8', cableEdge: '#0e8f76', plug: '#2ee6c8', plugFace: '#10233a',
+      socket: '#ffb454', socketSlot: '#5c3a05', crate: '#c98a3d', crateLine: '#7c5216',
+      gate: '#9aa5c4', faulty: '#ff6b5e', recycler: '#2ee6c8', switchPad: '#9d7bff',
+      mount: '#9aa5c4', arrowTile: '#9d7bff', placed: '#2ee6c8', blockPiece: '#9aa5c4',
+      hint: '#ffd166', grid: 'rgba(154,165,196,.18)'
+    };
+  }
+  var CELL = 80;
+  function rr(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function chevron(cx, cy, dir, s, color, width) {
+    var v = DIRS[dir], px = -v[1], py = v[0];
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - v[0] * s * 0.4 + px * s * 0.55, cy - v[1] * s * 0.4 + py * s * 0.55);
+    ctx.lineTo(cx + v[0] * s * 0.55, cy + v[1] * s * 0.55);
+    ctx.lineTo(cx - v[0] * s * 0.4 - px * s * 0.55, cy - v[1] * s * 0.4 - py * s * 0.55);
+    ctx.stroke();
+  }
+  function draw() {
+    if (!L) return;
+    var P = palette();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    var x, y, k, cx, cy;
+    for (y = 0; y < L.H; y++) for (x = 0; x < L.W; x++) {
+      ctx.fillStyle = (x + y) % 2 ? P.floorA : P.floorB;
+      ctx.fillRect(x * CELL, y * CELL, CELL, CELL);
+    }
+    ctx.strokeStyle = P.grid; ctx.lineWidth = 1;
+    for (x = 1; x < L.W; x++) { ctx.beginPath(); ctx.moveTo(x * CELL, 0); ctx.lineTo(x * CELL, L.H * CELL); ctx.stroke(); }
+    for (y = 1; y < L.H; y++) { ctx.beginPath(); ctx.moveTo(0, y * CELL); ctx.lineTo(L.W * CELL, y * CELL); ctx.stroke(); }
+
+    // mounts
+    L.mounts.forEach(function (m) {
+      cx = m[0] * CELL + CELL / 2; cy = m[1] * CELL + CELL / 2;
+      ctx.strokeStyle = P.mount; ctx.lineWidth = 3; ctx.setLineDash([7, 6]);
+      ctx.beginPath(); ctx.arc(cx, cy, CELL * 0.34, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = P.mount;
+      ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.fill();
+    });
+    // arrow tiles
+    Object.keys(L.arrows).forEach(function (kk) {
+      var p = kk.split(','); cx = +p[0] * CELL + CELL / 2; cy = +p[1] * CELL + CELL / 2;
+      chevron(cx - DIRS[L.arrows[kk]][0] * 9, cy - DIRS[L.arrows[kk]][1] * 9, L.arrows[kk], 26, P.arrowTile, 9);
+      chevron(cx + DIRS[L.arrows[kk]][0] * 13, cy + DIRS[L.arrows[kk]][1] * 13, L.arrows[kk], 26, P.arrowTile, 9);
+    });
+    // recycler / switch / faulty pads
+    Object.keys(L.recyclers).forEach(function (kk) {
+      var p = kk.split(','); cx = +p[0] * CELL + CELL / 2; cy = +p[1] * CELL + CELL / 2;
+      ctx.strokeStyle = P.recycler; ctx.lineWidth = 7; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(cx, cy, 20, -0.4, Math.PI * 1.45); ctx.stroke();
+      var a = Math.PI * 1.45, hx = cx + Math.cos(a) * 20, hy = cy + Math.sin(a) * 20;
+      ctx.fillStyle = P.recycler;
+      ctx.beginPath(); ctx.moveTo(hx + 12, hy + 2); ctx.lineTo(hx - 8, hy - 8); ctx.lineTo(hx - 4, hy + 12); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.fill();
+    });
+    Object.keys(L.switches).forEach(function (kk) {
+      var p = kk.split(','); cx = +p[0] * CELL + CELL / 2; cy = +p[1] * CELL + CELL / 2;
+      ctx.fillStyle = P.switchPad;
+      rr(cx - 26, cy - 26, 52, 52, 12); ctx.fill();
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.moveTo(cx + 6, cy - 20); ctx.lineTo(cx - 10, cy + 4); ctx.lineTo(cx - 1, cy + 4);
+      ctx.lineTo(cx - 6, cy + 20); ctx.lineTo(cx + 11, cy - 5); ctx.lineTo(cx + 1, cy - 5);
+      ctx.closePath(); ctx.fill();
+    });
+    Object.keys(L.faulty).forEach(function (kk) {
+      var p = kk.split(','); cx = +p[0] * CELL + CELL / 2; cy = +p[1] * CELL + CELL / 2;
+      ctx.strokeStyle = P.faulty; ctx.lineWidth = 3; ctx.setLineDash([6, 5]);
+      ctx.beginPath(); ctx.arc(cx, cy, 27, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.lineWidth = 9; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - 14, cy - 14); ctx.lineTo(cx + 14, cy + 14);
+      ctx.moveTo(cx + 14, cy - 14); ctx.lineTo(cx - 14, cy + 14);
+      ctx.stroke();
+    });
+    // socket
+    cx = L.socket[0] * CELL + CELL / 2; cy = L.socket[1] * CELL + CELL / 2;
+    ctx.strokeStyle = P.cable; ctx.lineWidth = 4; ctx.setLineDash([8, 6]);
+    ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = P.socket; rr(cx - 24, cy - 24, 48, 48, 12); ctx.fill();
+    ctx.fillStyle = P.socketSlot;
+    rr(cx - 13, cy - 11, 8, 22, 4); ctx.fill();
+    rr(cx + 5, cy - 11, 8, 22, 4); ctx.fill();
+    // gates
+    Object.keys(L.gates).forEach(function (kk) {
+      var p = kk.split(','); x = +p[0] * CELL; y = +p[1] * CELL;
+      ctx.globalAlpha = st.gatesOpen ? 0.25 : 1;
+      ctx.fillStyle = P.gate;
+      [-22, -8, 6, 20].forEach(function (off) { rr(x + CELL / 2 + off - 4, y + 7, 8, CELL - 14, 4); ctx.fill(); });
+      rr(x + 6, y + CELL / 2 - 5, CELL - 12, 10, 5); ctx.fill();
+      ctx.globalAlpha = 1;
+    });
+    // crates
+    Object.keys(L.crates).forEach(function (kk) {
+      if (st.broken[kk]) return;
+      var p = kk.split(','); x = +p[0] * CELL; y = +p[1] * CELL;
+      ctx.fillStyle = P.crate; rr(x + 7, y + 7, CELL - 14, CELL - 14, 9); ctx.fill();
+      ctx.strokeStyle = P.crateLine; ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(x + 12, y + CELL - 12); ctx.lineTo(x + CELL - 12, y + 12);
+      ctx.moveTo(x + 12, y + 34); ctx.lineTo(x + 34, y + 12);
+      ctx.moveTo(x + CELL - 34, y + CELL - 12); ctx.lineTo(x + CELL - 12, y + CELL - 34);
+      ctx.stroke();
+      rr(x + 7, y + 7, CELL - 14, CELL - 14, 9); ctx.stroke();
+    });
+    // walls
+    Object.keys(L.walls).forEach(function (kk) {
+      var p = kk.split(','); x = +p[0] * CELL; y = +p[1] * CELL;
+      ctx.fillStyle = P.wall; rr(x + 3, y + 3, CELL - 6, CELL - 6, 10); ctx.fill();
+      ctx.fillStyle = P.wallTop; rr(x + 3, y + 3, CELL - 6, 16, 8); ctx.fill();
+    });
+    // placed pieces
+    Object.keys(st.placed).forEach(function (kk) {
+      var p = kk.split(','); cx = +p[0] * CELL + CELL / 2; cy = +p[1] * CELL + CELL / 2;
+      var piece = st.placed[kk];
+      if (piece.kind === 'block') {
+        ctx.fillStyle = P.blockPiece; rr(cx - 27, cy - 27, 54, 54, 10); ctx.fill();
+        ctx.strokeStyle = P.floorA; ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.moveTo(b.x + m, b.y + b.h - m);
-        ctx.lineTo(b.x + b.w - m, b.y + m);
+        ctx.moveTo(cx - 9, cy - 27); ctx.lineTo(cx - 9, cy + 27);
+        ctx.moveTo(cx + 9, cy - 27); ctx.lineTo(cx + 9, cy + 27);
+        ctx.moveTo(cx - 27, cy - 9); ctx.lineTo(cx + 27, cy - 9);
+        ctx.moveTo(cx - 27, cy + 9); ctx.lineTo(cx + 27, cy + 9);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = P.placed;
+        ctx.beginPath(); ctx.arc(cx, cy, 29, 0, Math.PI * 2); ctx.fill();
+        chevron(cx, cy, piece.dir, 30, '#ffffff', 11);
+      }
+    });
+    // cable
+    if (st.cable.length > 1) {
+      var pts = st.cable.map(function (kk) {
+        var p = kk.split(','); return [+p[0] * CELL + CELL / 2, +p[1] * CELL + CELL / 2];
+      });
+      if (plugPx) pts.push([plugPx.x * CELL + CELL / 2, plugPx.y * CELL + CELL / 2]);
+      [['#00000055', 17], [P.cableEdge, 14], [P.cable, 9]].forEach(function (layer) {
+        ctx.strokeStyle = layer[0]; ctx.lineWidth = layer[1];
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.stroke();
+      });
+    }
+    // hint mark
+    if (hintMark) {
+      if (hintMark.type === 'slide') {
+        var v = DIRS[hintMark.dir];
+        chevron(st.x * CELL + CELL / 2 + v[0] * 30, st.y * CELL + CELL / 2 + v[1] * 30,
+          hintMark.dir, 34, P.hint, 13);
+      } else if (hintMark.x !== undefined) {
+        ctx.strokeStyle = P.hint; ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(hintMark.x * CELL + CELL / 2, hintMark.y * CELL + CELL / 2, 36, 0, Math.PI * 2);
         ctx.stroke();
       }
-      ctx.restore();
     }
-    // charge indicator: grows as you finish levels
-    if (game.scene !== 'title') {
-      const box = L.batteryBox;
-      const level = batteryLevel();
-      const bh = box.w * 0.42;
-      drawBattery(box.x, box.y + box.h * 0.06, box.w, bh, level, level < 30 ? COLOR.alarm : COLOR.good, '#bbbbbb');
-      const label = level + '%';
-      const th = Math.floor(Math.min(box.h * 0.32, (box.w * 1.1) / textWidth(label, 1)));
-      drawText(label, box.x + box.w / 2, box.y + box.h * 0.06 + bh + box.h * 0.1, th);
-    }
-  }
-
-  function drawPlay() {
-    const g = L.grid;
-    const ox = L.ox, oy = L.oy;
-    const W = L.dc * g, H = L.dr * g;
-    const p = play.plug;
-    const blink = Math.floor(game.frame / 10) % 2 === 0;
-
-    // board panel and faint cell grid (screen space)
-    const bp = Math.max(4, g * 0.1);
-    panel(ox - bp, oy - bp, W + bp * 2, H + bp * 2, g * 0.22);
-    ctx.fillStyle = 'rgba(255,255,255,0.045)';
-    for (let y = 0; y < L.dr; y++) {
-      for (let x = 0; x < L.dc; x++) {
-        const m = g * 0.06;
-        roundRect(ox + x * g + m, oy + y * g + m, g - m * 2, g - m * 2, g * 0.12);
-        ctx.fill();
-      }
-    }
-
-    // everything on the board is drawn in board space (turned when L.rot)
-    ctx.save();
-    ctx.translate(ox, oy);
-    if (L.rot) {
-      ctx.translate(play.rows * g, 0);
-      ctx.rotate(Math.PI / 2);
-    }
-    for (let y = 0; y < play.rows; y++) {
-      for (let x = 0; x < play.cols; x++) {
-        const v = play.map[y][x];
-        if (v && TILES[v]) ctx.drawImage(TILES[v], x * g, y * g, g, g);
-      }
-    }
-
-    // direction hints around the idle plug
-    if (plugIdle() && play.turns > 0 && !play.ending) {
-      const under = pointer.inside && !pointer.touch ? boardCellAt(pointer.x, pointer.y) : null;
-      for (const d of [5, 6, 7, 8]) {
-        if (!canTurn(d)) continue;
-        const nx = p.cell.x + DIRS[d][0], ny = p.cell.y + DIRS[d][1];
-        const sprites = blink ? ICON.hintB : ICON.hintA;
-        const hover = under && under.x === nx && under.y === ny;
-        ctx.globalAlpha = hover ? 0.75 : 0.4;
-        ctx.drawImage(sprites[d - 5], nx * g, ny * g, g, g);
-        ctx.globalAlpha = 1;
-      }
-    }
-
+    // flashes
+    Object.keys(flash).forEach(function (kk) {
+      var p = kk.split(',');
+      ctx.fillStyle = flash[kk];
+      ctx.globalAlpha = 0.45;
+      rr(+p[0] * CELL + 4, +p[1] * CELL + 4, CELL - 8, CELL - 8, 12); ctx.fill();
+      ctx.globalAlpha = 1;
+    });
     // plug
-    {
-      const x = p.pos.x * g, y = p.pos.y * g;
-      ctx.globalAlpha = 0.9;
-      ctx.fillStyle = COLOR.board;
-      ctx.fillRect(x, y, g, g);
-      ctx.globalAlpha = 1;
-      const sprites = blink ? ICON.plugB : ICON.plugA;
-      ctx.drawImage(sprites[p.curDir - 5], x, y, g, g);
-    }
-
-    // where a dragged piece would land
-    const target = play.drag ? dragTarget(play.drag) : null;
-    if (target) {
-      ctx.globalAlpha = 0.5;
-      ctx.drawImage(TILES[play.drag.kind], target.x * g, target.y * g, g, g);
-      ctx.globalAlpha = 1;
-    }
+    var px = (plugPx ? plugPx.x : st.x) * CELL + CELL / 2;
+    var py = (plugPx ? plugPx.y : st.y) * CELL + CELL / 2;
+    var f = DIRS[st.facing] || [1, 0];
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(Math.atan2(f[1], f[0]));
+    ctx.fillStyle = '#c8cede';
+    rr(16, -15, 20, 8, 4); ctx.fill();
+    rr(16, 7, 20, 8, 4); ctx.fill();
+    ctx.fillStyle = P.plug;
+    rr(-26, -24, 46, 48, 14); ctx.fill();
+    ctx.strokeStyle = P.cableEdge; ctx.lineWidth = 4; rr(-26, -24, 46, 48, 14); ctx.stroke();
+    ctx.fillStyle = P.plugFace;
+    ctx.beginPath(); ctx.arc(2, -9, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(2, 9, 4.5, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-
-    // inventory row: [<] pieces... [>] turns left
-    const canScroll = play.items.length > play.slots;
-    const icon = 0.8 * g, m = 0.1 * g;
-    if (canScroll) {
-      ctx.globalAlpha = play.scroll > 0 ? 1 : 0.25;
-      ctx.drawImage(ICON.scrollLeft, L.invX + m, L.invY + m, icon, icon);
-      ctx.globalAlpha = play.scroll < play.items.length - play.slots ? 1 : 0.25;
-      ctx.drawImage(ICON.scrollRight, L.invX + (play.slots + 1) * g + m, L.invY + m, icon, icon);
-      ctx.globalAlpha = 1;
-    }
-    for (const it of visibleItems()) {
-      const r = invRect(it.slot + 1);
-      ctx.fillStyle = 'rgba(255,255,255,0.08)';
-      roundRect(r.x + m * 0.5, r.y + m * 0.5, r.w - m, r.h - m, g * 0.14);
-      ctx.fill();
-      if (play.drag && play.drag.index === it.index) ctx.globalAlpha = 0.3;
-      drawTurned(TILES[it.kind], r.x, r.y, g);
-      ctx.globalAlpha = 1;
-    }
-    const turns = String(Math.max(0, play.turns)).padStart(2, '0');
-    const th = g * 0.8;
-    drawText(turns, L.invX + (play.slots + 3) * g, L.invY + (g - th) / 2, th);
-
-    // caption
-    const caption = CAPTIONS[game.level];
-    if (caption && !play.ending) {
-      caption.forEach((line, i) => drawText(line, ox + W / 2, L.capY + i * L.capSize * 1.6, L.capSize));
-    }
-
-    // the dragged piece follows the pointer
-    if (play.drag) {
-      const d = play.drag;
-      const cy = d.y - (d.touch ? g * 0.75 : 0);
-      drawTurned(TILES[d.kind], d.x - g / 2, cy - g / 2, g);
-    }
   }
 
-  // Circular wipe centred on the plug (in = opening, out = closing).
-  function drawWipe() {
-    let progress, opening;
-    if (play.ending) {
-      progress = Math.min(1, play.ending.t / (ENDING_FRAMES - 15));
-      opening = false;
-    } else if (play.intro) {
-      progress = play.intro.t / INTRO_FRAMES;
-      opening = true;
+  // ---------- flow ----------
+  function startLevel(idx, keepScore) {
+    levelIdx = idx;
+    L = parseLevel(LEVELS[idx]);
+    st = freshState(L);
+    moves = 0;
+    budget = L.par + MODES[mode].slack;
+    undosLeft = MODES[mode].undos;
+    hintsLeft = MODES[mode].hints;
+    history = []; selectedPiece = null; hintMark = null; flash = {}; plugPx = null;
+    animating = false; playing = true;
+    if (!keepScore) { /* score kept across levels of a run */ }
+    canvas.width = L.W * CELL; canvas.height = L.H * CELL;
+    canvas.style.setProperty('--ar', String(L.W / L.H));
+    canvas.style.width = 'min(96vw, calc((100dvh - 255px) * ' + (L.W / L.H) + '), 820px)';
+    hideOverlay();
+    $('start').classList.add('hidden');
+    $('play').classList.remove('hidden');
+    log('Level ' + (idx + 1) + ' — ' + L.name + '. ' + L.tip);
+    updateHud(); draw();
+  }
+
+  function showOverlay(eyebrow, title, text, mainLabel, altLabel) {
+    $('ov-title').textContent = eyebrow;
+    $('ov-name').textContent = title;
+    $('ov-text').textContent = text;
+    $('ov-levels').classList.add('hidden');
+    $('ov-main').textContent = mainLabel;
+    $('ov-main').classList.remove('hidden');
+    if (altLabel) { $('ov-alt').textContent = altLabel; $('ov-alt').classList.remove('hidden'); }
+    else $('ov-alt').classList.add('hidden');
+    $('overlay').classList.remove('hidden');
+  }
+  function hideOverlay() { $('overlay').classList.add('hidden'); }
+  var overlayAction = null, overlayAltAction = null;
+
+  function showLevels() {
+    $('ov-title').textContent = 'Low Battery';
+    $('ov-name').textContent = 'Choose a level';
+    $('ov-text').textContent = 'Battery starts at 4% and gains 8% per room. Locked rooms open as you charge.';
+    var grid = $('ov-levels');
+    grid.innerHTML = '';
+    LEVELS.forEach(function (def, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      var locked = i + 1 > unlocked;
+      b.disabled = locked;
+      if (playing && i === levelIdx) b.className = 'current';
+      b.innerHTML = (locked ? '🔒 ' : '') + (i + 1) + '. ' + def.name +
+        '<small>' + batteryFor(i) + '% → ' + batteryFor(i + 1) + '% · par ' + def.par + '</small>';
+      b.addEventListener('click', function () { startLevel(i, true); });
+      grid.appendChild(b);
+    });
+    grid.classList.remove('hidden');
+    $('ov-main').classList.add('hidden');
+    $('ov-alt').classList.add('hidden');
+    $('overlay').classList.remove('hidden');
+  }
+
+  function endWin() {
+    playing = false;
+    var gained = Math.round((400 + 60 * Math.max(0, budget - moves)) * MODES[mode].mult);
+    score += gained;
+    if (!best[mode] || score > best[mode]) best[mode] = score;
+    unlocked = Math.max(unlocked, Math.min(13, levelIdx + 2));
+    save(); updateHud();
+    sfx.win();
+    var pct = batteryFor(levelIdx + 1);
+    if (levelIdx === 11) {
+      banner('100% — fully charged!');
+      showOverlay('Low Battery', 'Fully charged! 🔋',
+        'Every room solved and the phone is at 100%. Final score ' + score +
+        ' on ' + MODES[mode].label + ' (best ' + best[mode] + ').',
+        'Play again', 'Choose a level');
+      overlayAction = function () { score = 0; save(); startLevel(0, false); };
+      overlayAltAction = showLevels;
     } else {
+      banner('Plugged in! ' + pct + '%');
+      showOverlay('Level ' + (levelIdx + 1) + ' solved', L.name + ' — ' + pct + '%',
+        'Solved in ' + moves + ' of ' + budget + ' moves (par ' + L.par + '). +' + gained +
+        ' points. Score ' + score + '. Next room: ' + LEVELS[levelIdx + 1].name + '.',
+        'Next level', 'Replay level');
+      overlayAction = function () { startLevel(levelIdx + 1, true); };
+      overlayAltAction = function () { startLevel(levelIdx, true); };
+    }
+    log('Plugged in! Battery ' + pct + '%.');
+  }
+
+  function endFail(reason) {
+    playing = false;
+    sfx.fail();
+    if (!reduced) { $('stage').classList.add('shake'); setTimeout(function () { $('stage').classList.remove('shake'); }, 360); }
+    var canUndo = history.length && undosLeft > 0;
+    showOverlay('Level ' + (levelIdx + 1) + ' — ' + L.name,
+      reason === 'short' ? 'Short circuit! ⚡' : 'Out of moves',
+      reason === 'short'
+        ? 'The plug touched a faulty outlet. Undo the slide or retry the room — placed pieces stay where you put them on undo.'
+        : 'The move budget ran out with the socket still out of reach. Undo a slide or retry the room.',
+      canUndo ? 'Undo slide' : 'Retry level', canUndo ? 'Retry level' : null);
+    overlayAction = canUndo ? function () { hideOverlay(); doUndo(true); } : function () { startLevel(levelIdx, true); };
+    overlayAltAction = canUndo ? function () { startLevel(levelIdx, true); } : null;
+    log(reason === 'short' ? 'Short circuit! The faulty outlet got you.' : 'Out of moves.');
+  }
+
+  function applyResult(r, instant) {
+    history.push({ st: cloneState(st), moves: moves });
+    if (history.length > 60) history.shift();
+    moves++;
+    hintMark = null;
+    var finish = function () {
+      st = r.state; plugPx = null; animating = false;
+      updateHud(); draw();
+      if (r.kind === 'win') endWin();
+      else if (r.kind === 'fail') endFail('short');
+      else if (moves >= budget) endFail('moves');
+      else log('Moves left: ' + (budget - moves) + '.');
+    };
+    if (instant || reduced || !r.path.length) {
+      r.events.forEach(function (e) { fireEvent(e); });
+      finish();
       return;
     }
-    const eased = progress * (2 - progress);
-    const maxR = Math.hypot(L.W, L.H);
-    const r = opening ? 0.5 + eased * (maxR - 0.5) : maxR - eased * (maxR - 0.5);
-    const p = play.plug;
-    ctx.save();
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.fillStyle = '#000000';
-    ctx.globalAlpha = 1;
-    ctx.beginPath();
-    const c = toDisplay(p.pos.x + 0.5, p.pos.y + 0.5);
-    ctx.arc(L.ox + c.x * L.grid, L.oy + c.y * L.grid, Math.max(0.5, r), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    if (play.ending && play.ending.t > 20) {
-      const msg = play.ending.kind === 'win' ? 'CHARGING...' : play.shorted ? 'SHORT CIRCUIT!' : 'OUT OF TURNS';
-      const h = Math.floor(Math.min(40, (L.W * 0.85) / textWidth(msg, 1)));
-      const a = Math.min(1, (play.ending.t - 20) / 15);
-      drawText(msg, L.W / 2, L.H / 2 - h / 2, h, a);
-    }
-  }
-
-  function drawMenu() {
-    drawText('SELECT LEVEL', (L.content.x0 + L.content.x1) / 2, L.menuTitleY, L.menuTitleH);
-    L.menuButtons.forEach((b, i) => {
-      const hover = pointer.inside && !pointer.touch && hit(b, pointer.x, pointer.y);
-      const color = hover ? COLOR.levelHover : completed[i] ? COLOR.levelDone : COLOR.board;
-      panel(b.x, b.y, b.w, b.h, b.w * 0.14, color, hover ? COLOR.levelDone : COLOR.boardShadow);
-      const label = String(i + 1).padStart(2, '0');
-      const th = b.h * 0.34;
-      drawText(label, b.x + b.w / 2, b.y + b.h * 0.2, th);
-      // small icon under the number: plug for done levels, socket for the rest
-      const s = b.w * 0.3;
-      ctx.drawImage(completed[i] ? ICON.plugA[0] : TILES[TILE.GOAL], b.x + (b.w - s) / 2, b.y + b.h * 0.62, s, s);
-    });
-  }
-
-  function drawTitle() {
-    Rain.draw();
-    const W = L.W, H = L.H;
-    // pulsing low-battery alarm
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, title.pulse);
-    ctx.fillStyle = COLOR.alarm;
-    ctx.fillRect(0, 0, W, H);
-    ctx.restore();
-
-    // battery, title and prompt, centred as one block
-    const h = Math.floor(Math.min(64, (W * 0.88) / textWidth(TITLE, 1), H * 0.11));
-    const bw = Math.min(W * 0.62, 360, H * 0.5);
-    const bh = bw * 0.42;
-    const tapH = Math.floor(Math.min(26, (W * 0.7) / textWidth('TAP TO START', 1), h * 0.55));
-    const blockH = bh + h * 0.9 + h + h * 1.6 + tapH;
-    const top = Math.max(L.inset.t + L.B + L.pad * 2, (H - blockH) / 2);
-    const bx = W / 2 - bw / 2;
-    const by = top;
-    drawBattery(bx, by, bw, bh, 13, COLOR.charge, '#aaaaaa');
-    const pctH = Math.floor(bh * 0.42);
-    drawText('13%', bx + bw * 0.58, by + (bh - pctH) / 2, pctH, 0.9);
-
-    // title letters fly into place (movement happens in update())
-    const ty = by + bh + h * 0.9;
-    const startX = W / 2 - textWidth(TITLE, h) / 2;
-    const adv = (h * 6) / 7;
-    const gw = (h * 5) / 7;
-    const sh = Math.max(1, h * 0.09);
-    title.letters.forEach((l, i) => {
-      l.tx = startX + i * adv;
-      l.ty = ty;
-      const ch = TITLE[i];
-      if (ch === ' ' || l.a <= 0) return;
-      ctx.save();
-      ctx.globalAlpha = l.a;
-      ctx.drawImage(FONT_SHADOW[ch], l.x + sh, l.y + sh, gw, h);
-      ctx.drawImage(FONT_MAIN[ch], l.x, l.y, gw, h);
-      ctx.restore();
-    });
-
-    if (!title.leaving && Math.floor(game.frame / 35) % 2 === 0) {
-      drawText('TAP TO START', W / 2, ty + h + h * 1.6, tapH);
-    }
-  }
-
-  function updateTitleLetters() {
-    for (const l of title.letters) {
-      if (l.tx === undefined) continue;
-      if (title.leaving) {
-        l.x += (l.sx - l.x) * 0.04;
-        l.y += (l.sy - l.y) * 0.04;
-        l.a = Math.max(0, l.a - 0.025);
-      } else {
-        l.x += (l.tx - l.x) * 0.06;
-        l.y += (l.ty - l.y) * 0.06;
-      }
-    }
-  }
-
-
-  function drawEnd() {
-    const pct = batteryLevel();
-    const END_LINES = pct >= 100
-      ? ['FULLY CHARGED!', '100%', 'THANK YOU', 'FOR PLAYING!']
-      : ['LAST MAZE DONE!', 'BATTERY ' + pct + '%', 'THANK YOU', 'FOR PLAYING!'];
-    const c = L.content;
-    const cw = c.x1 - c.x0, ch = c.y1 - c.y0;
-    const longest = END_LINES.reduce((a, b) => (b.length > a.length ? b : a));
-    const h = Math.floor(Math.min(46, (cw * 0.8) / textWidth(longest, 1), ch / (END_LINES.length * 2.2)));
-    const boxW = textWidth(longest, h) + h * 2;
-    const boxH = END_LINES.length * h * 1.6 + h * 1.6;
-    const bx = (c.x0 + c.x1) / 2 - boxW / 2;
-    const by = (c.y0 + c.y1) / 2 - boxH / 2;
-    panel(bx, by, boxW, boxH, h * 0.4);
-    let k = 0;
-    END_LINES.forEach((line, row) => {
-      const y = by + h * 0.95 + row * h * 1.6;
-      let x = (c.x0 + c.x1) / 2 - textWidth(line, h) / 2;
-      for (const chr of line) {
-        const wave = Math.sin(game.frame * 0.08 + k * 0.7) * h * 0.12;
-        if (chr !== ' ') drawText(chr, x + (h * 5) / 14, y + wave, h);
-        x += (h * 6) / 7;
-        k++;
-      }
-    });
-    if (Math.floor(game.frame / 35) % 2 === 0) {
-      const msg = 'TAP TO CONTINUE';
-      const sh = Math.floor(Math.min(22, (cw * 0.8) / textWidth(msg, 1)));
-      drawText(msg, (c.x0 + c.x1) / 2, Math.min(by + boxH + sh * 1.5, c.y1 - sh), sh);
-    }
-  }
-
-  function render() {
-    ctx.setTransform(L.dpr, 0, 0, L.dpr, 0, 0);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = COLOR.background;
-    ctx.fillRect(0, 0, L.W, L.H);
-
-    if (game.scene === 'title') {
-      drawTitle();
-    } else {
-      Network.draw();
-      if (game.scene === 'menu') drawMenu();
-      else if (game.scene === 'play') {
-        drawPlay();
-        drawWipe();
-      } else if (game.scene === 'end') drawEnd();
-    }
-    drawToolbar();
-  }
-
-  /* ------------------------------------------------------------------ */
-  /*  Update loop                                                        */
-  /* ------------------------------------------------------------------ */
-
-  function update() {
-    game.frame++;
-    if (game.scene === 'title') {
-      Rain.update();
-      updateTitleLetters();
-      // the alarm pulse rises to 0.7 then fades back to 0
-      title.pulse += title.pulseUp ? 0.005 : -0.005;
-      if (title.pulse >= 0.7) title.pulseUp = false;
-      if (title.pulse <= 0) title.pulseUp = true;
-      if (title.leaving) {
-        title.leaving++;
-        if (title.leaving > 55) {
-          if (completed.some(Boolean)) goMenu();
-          else loadLevel(0);
-        }
-      }
-    } else {
-      Network.update();
-      if (game.scene === 'play') updatePlay();
-    }
-  }
-
-  const STEP = 1000 / 60;
-  let last = 0;
-  let acc = 0;
-  let paused = false;
-
-  function frame(now) {
+    animating = true;
+    sfx.slide();
+    var pts = [[st.x, st.y]].concat(r.path);
+    var total = pts.length - 1, stepMs = Math.max(45, Math.min(110, 700 / Math.max(1, total)));
+    var t0 = performance.now(), fired = {};
+    var frame = function (now) {
+      var t = Math.max(0, Math.min(1, (now - t0) / (stepMs * total)));
+      var pos = t * total, i = Math.min(total - 1, Math.floor(pos)), frac = pos - i;
+      plugPx = { x: pts[i][0] + (pts[i + 1][0] - pts[i][0]) * frac,
+                 y: pts[i][1] + (pts[i + 1][1] - pts[i][1]) * frac };
+      st.facing = pts[i + 1][0] > pts[i][0] ? 'R' : pts[i + 1][0] < pts[i][0] ? 'L' :
+                  pts[i + 1][1] > pts[i][1] ? 'D' : 'U';
+      // grow cable as we pass cells
+      var upto = Math.floor(pos);
+      st.cable = r.state.cable.slice(0, Math.max(1, r.state.cable.length - (total - upto)));
+      r.events.forEach(function (e, ei) {
+        var idx = r.path.findIndex(function (p) { return p[0] === e.x && p[1] === e.y; });
+        if (!fired[ei] && pos >= idx + 0.6) { fired[ei] = 1; fireEvent(e); }
+      });
+      draw();
+      if (t < 1) requestAnimationFrame(frame);
+      else { sfx.stop(); finish(); }
+    };
     requestAnimationFrame(frame);
-    if (paused) return;
-    if (!last) last = now;
-    acc += Math.min(250, now - last);
-    last = now;
-    while (acc >= STEP) {
-      update();
-      acc -= STEP;
-    }
-    render();
+  }
+  function fireEvent(e) {
+    var k = e.x + ',' + e.y;
+    if (e.t === 'crate') { sfx.crate(); flash[k] = '#ffb454'; log('The crate brakes the plug and breaks.'); }
+    if (e.t === 'recycler') { sfx.recycler(); flash[k] = '#2ee6c8'; log('Recycler: cable cleared.'); }
+    if (e.t === 'switch') { sfx.switchOn(); flash[k] = '#ffd166'; log('Breaker switch: gates open!'); }
+    if (e.t === 'faulty') { flash[k] = '#ff6b5e'; }
+    setTimeout(function () { delete flash[k]; draw(); }, 450);
   }
 
-  /* ------------------------------------------------------------------ */
-  /*  Input                                                              */
-  /* ------------------------------------------------------------------ */
-
-  const pointer = { x: -1, y: -1, inside: false, touch: false };
-  const hit = (r, x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
-
-  function localPoint(e) {
-    const rect = canvas.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
-  }
-
-  function startTitle() {
-    if (!title.leaving) title.leaving = 1;
-  }
-
-  canvas.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    Sound.start();
-    const { x, y } = localPoint(e);
-    pointer.x = x; pointer.y = y; pointer.inside = true;
-    pointer.touch = e.pointerType !== 'mouse';
-    if (e.button > 0) return;
-
-    for (const b of toolbarButtons()) {
-      if (hit(b, x, y)) { pressToolbar(b.id); return; }
-    }
-
-    if (game.scene === 'title') {
-      startTitle();
-    } else if (game.scene === 'menu') {
-      L.menuButtons.forEach((b, i) => { if (hit(b, x, y)) loadLevel(i); });
-    } else if (game.scene === 'end') {
-      if (game.frame - (game.endShown || 0) > 30) goMenu();
-    } else if (game.scene === 'play') {
-      pointerPlay(e, x, y);
-    }
-  });
-
-  function pointerPlay(e, x, y) {
-    if (play.ending) return;
-    // scroll buttons
-    const canScroll = play.items.length > play.slots;
-    if (canScroll && hit(invRect(0), x, y)) {
-      play.scroll = Math.max(0, play.scroll - 1);
+  function trySlide(dir) {
+    if (!playing || animating) return;
+    var r = computeSlide(L, st, dir);
+    if (r.kind === 'noop') {
+      sfx.invalid();
+      log('Blocked — the plug cannot slide ' + DIR_NAME[dir] + ' from here.');
+      if (!reduced) { $('stage').classList.add('shake'); setTimeout(function () { $('stage').classList.remove('shake'); }, 360); }
       return;
     }
-    if (canScroll && hit(invRect(play.slots + 1), x, y)) {
-      play.scroll = Math.min(play.items.length - play.slots, play.scroll + 1);
+    applyResult(r, false);
+  }
+
+  function doUndo(fromFail) {
+    if (animating || !history.length) { if (!fromFail) log('Nothing to undo.'); return; }
+    if (undosLeft <= 0) { log('No undos left on ' + MODES[mode].label + '. Restart the level instead.'); sfx.invalid(); return; }
+    var h = history.pop();
+    st = h.st; moves = h.moves;
+    if (undosLeft !== Infinity) undosLeft--;
+    playing = true; hintMark = null; plugPx = null;
+    log('Undone. Moves left: ' + (budget - moves) + (undosLeft === Infinity ? '.' : ' · undos left: ' + undosLeft + '.'));
+    updateHud(); draw();
+  }
+
+  function doHint() {
+    if (!playing || animating) return;
+    if (hintsLeft <= 0) { log('No hints left on ' + MODES[mode].label + '.'); sfx.invalid(); return; }
+    var sol = solve(L, st);
+    if (!sol || !sol.length) {
+      log('No route to the socket from here — undo or restart the level.');
+      sfx.invalid();
       return;
     }
-    // pick up a piece
-    for (const it of visibleItems()) {
-      if (hit(invRect(it.slot + 1), x, y)) {
-        play.drag = { kind: it.kind, index: it.index, x, y, pointerId: e.pointerId, touch: e.pointerType !== 'mouse' };
-        try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-        return;
-      }
+    if (hintsLeft !== Infinity) hintsLeft--;
+    var first = sol[0];
+    // placement difference?
+    var diff = null;
+    var keys = {};
+    Object.keys(st.placed).forEach(function (k) { keys[k] = 1; });
+    Object.keys(first.placed).forEach(function (k) { keys[k] = 1; });
+    Object.keys(keys).forEach(function (k) {
+      var a = st.placed[k], b = first.placed[k];
+      if (JSON.stringify(a) !== JSON.stringify(b) && !diff) diff = { k: k, from: a, to: b };
+    });
+    if (diff) {
+      var p = diff.k.split(',');
+      hintMark = { type: 'mount', x: +p[0], y: +p[1] };
+      if (!diff.to) log('Hint: take the piece off the highlighted mount. (' + sol.length + ' slides to go)');
+      else if (diff.to.kind === 'block') log('Hint: put the spare block on the highlighted mount. (' + sol.length + ' slides to go)');
+      else log('Hint: put the spare arrow on the highlighted mount, pointing ' + DIR_NAME[diff.to.dir] + '. (' + sol.length + ' slides to go)');
+    } else {
+      hintMark = { type: 'slide', dir: first.dir };
+      log('Hint: slide ' + DIR_NAME[first.dir] + '. (' + sol.length + ' slides to go)');
     }
-    // choose a direction by tapping next to the plug
-    const cell = boardCellAt(x, y);
-    const p = play.plug;
-    for (const d of [5, 6, 7, 8]) {
-      if (p.cell.x + DIRS[d][0] === cell.x && p.cell.y + DIRS[d][1] === cell.y) {
-        turn(d);
-        return;
-      }
-    }
+    tone(880, 0.12, 'sine', 0.06);
+    updateHud(); draw();
   }
 
-  canvas.addEventListener('pointermove', (e) => {
-    const { x, y } = localPoint(e);
-    pointer.x = x; pointer.y = y; pointer.inside = true;
-    pointer.touch = e.pointerType !== 'mouse';
-    if (play.drag && play.drag.pointerId === e.pointerId) {
-      play.drag.x = x;
-      play.drag.y = y;
+  // ---------- placement ----------
+  function tapMount(x, y) {
+    var k = x + ',' + y;
+    var cableSet = {};
+    st.cable.forEach(function (c) { cableSet[c] = 1; });
+    if (cableSet[k] && st.placed[k]) { log('That piece is under the cable — recycle or undo to reach it.'); sfx.invalid(); return; }
+    if (st.placed[k]) {
+      if (st.placed[k].kind === 'arrow' && selectedPiece !== 'block') {
+        var order = ['U', 'R', 'D', 'L'];
+        st.placed[k].dir = order[(order.indexOf(st.placed[k].dir) + 1) % 4];
+        sfx.place();
+        log('Arrow now points ' + DIR_NAME[st.placed[k].dir] + '. Tap again to rotate, or pick it up from the tray.');
+      } else {
+        delete st.placed[k];
+        sfx.remove();
+        log('Piece back in the tray.');
+      }
+      hintMark = null; updateHud(); draw();
+      return;
     }
-  });
-
-  function endDrag(e, cancelled) {
-    const d = play.drag;
-    if (!d || d.pointerId !== e.pointerId) return;
-    play.drag = null;
-    if (cancelled || game.scene !== 'play' || play.ending) return;
-    const target = dragTarget(d);
-    if (target) {
-      play.map[target.y][target.x] = d.kind;
-      play.items.splice(d.index, 1);
-      play.scroll = Math.max(0, Math.min(play.scroll, play.items.length - play.slots));
+    if (!selectedPiece) {
+      log('Pick a spare piece below first, then tap a dashed mount.');
+      sfx.invalid();
+      return;
     }
+    if (trayRemaining(selectedPiece) <= 0) { log('No spare ' + selectedPiece + ' left.'); sfx.invalid(); return; }
+    st.placed[k] = { kind: selectedPiece, dir: selectedPiece === 'arrow' ? arrowDir : '' };
+    sfx.place();
+    log(selectedPiece === 'arrow'
+      ? 'Arrow placed, pointing ' + DIR_NAME[arrowDir] + '. Tap it to rotate.'
+      : 'Block placed. It will brake the plug like a wall.');
+    if (trayRemaining(selectedPiece) <= 0) selectedPiece = null;
+    hintMark = null; updateHud(); draw();
   }
 
-  canvas.addEventListener('pointerup', (e) => {
-    Sound.start();
-    endDrag(e, false);
+  // ---------- input ----------
+  var pointerStart = null;
+  canvas.addEventListener('pointerdown', function (e) {
+    pointerStart = { x: e.clientX, y: e.clientY };
   });
-  canvas.addEventListener('pointercancel', (e) => endDrag(e, true));
-  canvas.addEventListener('pointerleave', (e) => {
-    if (e.pointerType === 'mouse') pointer.inside = false;
+  canvas.addEventListener('pointerup', function (e) {
+    if (!playing || animating || !pointerStart) return;
+    var dx = e.clientX - pointerStart.x, dy = e.clientY - pointerStart.y;
+    pointerStart = null;
+    if (Math.hypot(dx, dy) > 26) {
+      trySlide(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U'));
+      return;
+    }
+    var rect = canvas.getBoundingClientRect();
+    var cx = Math.floor((e.clientX - rect.left) / rect.width * L.W);
+    var cy = Math.floor((e.clientY - rect.top) / rect.height * L.H);
+    if (cx < 0 || cy < 0 || cx >= L.W || cy >= L.H) return;
+    var isMount = L.mounts.some(function (m) { return m[0] === cx && m[1] === cy; });
+    if (isMount && (selectedPiece || st.placed[cx + ',' + cy])) { tapMount(cx, cy); return; }
+    if (cx === st.x && cy === st.y) { log('That is the plug. Swipe or tap in line with it.'); return; }
+    if (cy === st.y) trySlide(cx > st.x ? 'R' : 'L');
+    else if (cx === st.x) trySlide(cy > st.y ? 'D' : 'U');
+    else if (isMount) tapMount(cx, cy);
+    else log('Tap a cell in the same row or column as the plug, or swipe.');
   });
-  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  const KEY_DIRS = {
-    ArrowRight: 5, KeyD: 5, ArrowLeft: 6, KeyA: 6, ArrowUp: 7, KeyW: 7, ArrowDown: 8, KeyS: 8,
-  };
-
-  window.addEventListener('keydown', (e) => {
-    if (e.repeat && !KEY_DIRS[e.code]) return;
-    Sound.start();
-    pointer.inside = false;
-    if (e.code === 'KeyM') { Sound.toggle(); return; }
-    if (game.scene === 'title') {
-      if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); startTitle(); }
-    } else if (game.scene === 'menu') {
-      if (e.code === 'Escape') goTitle();
-      if (e.code === 'Enter' || e.code === 'Space') {
-        e.preventDefault();
-        const next = completed.findIndex((c) => !c);
-        loadLevel(next < 0 ? 0 : next);
-      }
-    } else if (game.scene === 'end') {
-      if (e.code === 'Enter' || e.code === 'Space' || e.code === 'Escape') { e.preventDefault(); goMenu(); }
-    } else if (game.scene === 'play') {
-      if (KEY_DIRS[e.code]) {
-        e.preventDefault();
-        // on a turned board, screen directions map to different board directions
-        const dir = KEY_DIRS[e.code];
-        turn(L.rot ? { 5: 7, 6: 8, 7: 6, 8: 5 }[dir] : dir);
-      }
-      else if (e.code === 'KeyR') pressToolbar('restart');
-      else if (e.code === 'Escape') goMenu();
+  document.addEventListener('keydown', function (e) {
+    var overlayOpen = !$('overlay').classList.contains('hidden');
+    if (e.key === 'Escape') {
+      if (overlayOpen) { hideOverlay(); return; }
+      if (playing) pauseGame();
+      return;
+    }
+    if (overlayOpen) return;
+    if (e.key === 'm' || e.key === 'M') { toggleMute(); return; }
+    if (!playing) return;
+    var k = e.key;
+    if (k === 'ArrowUp' || k === 'w' || k === 'W') { e.preventDefault(); trySlide('U'); }
+    else if (k === 'ArrowDown' || k === 's' || k === 'S') { e.preventDefault(); trySlide('D'); }
+    else if (k === 'ArrowLeft' || k === 'a' || k === 'A') { e.preventDefault(); trySlide('L'); }
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') { e.preventDefault(); trySlide('R'); }
+    else if (k === 'u' || k === 'U') doUndo(false);
+    else if (k === 'h' || k === 'H') doHint();
+    else if (k === 'r' || k === 'R') startLevel(levelIdx, true);
+    else if (k === 'p' || k === 'P') pauseGame();
+    else if (k === '1') selectPiece('block');
+    else if (k === '2') selectPiece('arrow');
+    else if (k === 'q' || k === 'Q' || k === 'e' || k === 'E') {
+      var order = ['U', 'R', 'D', 'L'];
+      var step = (k === 'q' || k === 'Q') ? 3 : 1;
+      arrowDir = order[(order.indexOf(arrowDir) + step) % 4];
+      updateHud();
     }
   });
 
-  /* ------------------------------------------------------------------ */
-  /*  Lifecycle                                                          */
-  /* ------------------------------------------------------------------ */
-
-  function onResize() {
-    const oldW = L.W, oldH = L.H;
-    computeLayout();
-    if (oldW && (Math.abs(oldW - L.W) > 80 || Math.abs(oldH - L.H) > 80)) {
-      Network.reset();
-      Rain.drops = [];
-    }
-    if (!paused) render();
+  function selectPiece(kind) {
+    if (!L || (L.tray[kind] || 0) <= 0) return;
+    selectedPiece = selectedPiece === kind ? null : kind;
+    if (selectedPiece) log(kind === 'arrow'
+      ? 'Arrow selected, pointing ' + DIR_NAME[arrowDir] + '. Tap a dashed mount to place it.'
+      : 'Block selected. Tap a dashed mount to place it.');
+    updateHud();
   }
-  window.addEventListener('resize', onResize);
-  window.addEventListener('orientationchange', () => setTimeout(onResize, 50));
-
-  document.addEventListener('visibilitychange', () => {
-    paused = document.hidden;
-    last = 0;
-    acc = 0;
-    if (paused) Sound.pause();
-    else Sound.resume();
+  $('tray-block').addEventListener('click', function () { selectPiece('block'); });
+  $('tray-arrow').addEventListener('click', function () { selectPiece('arrow'); });
+  Array.prototype.forEach.call($('arrow-dir').querySelectorAll('button'), function (b) {
+    b.addEventListener('click', function () { arrowDir = b.getAttribute('data-dir'); updateHud(); });
   });
 
-  // Small read-only hook used by automated tests and screenshots.
+  function toggleMute() {
+    muted = !muted; save(); updateHud();
+    log(muted ? 'Sound off.' : 'Sound on.');
+  }
+  function pauseGame() {
+    if (!playing) return;
+    showOverlay('Paused', L.name,
+      'Level ' + (levelIdx + 1) + ' of 12 · battery ' + batteryFor(levelIdx) + '% · ' +
+      (budget - moves) + ' moves left · score ' + score + '.',
+      'Resume', 'Restart level');
+    overlayAction = hideOverlay;
+    overlayAltAction = function () { startLevel(levelIdx, true); };
+  }
+  $('btn-undo').addEventListener('click', function () { doUndo(false); });
+  $('btn-hint').addEventListener('click', doHint);
+  $('btn-restart').addEventListener('click', function () { if (L) startLevel(levelIdx, true); });
+  $('btn-levels').addEventListener('click', showLevels);
+  $('btn-pause').addEventListener('click', pauseGame);
+  $('btn-sound').addEventListener('click', toggleMute);
+  $('ov-main').addEventListener('click', function () { if (overlayAction) overlayAction(); });
+  $('ov-alt').addEventListener('click', function () { if (overlayAltAction) overlayAltAction(); });
+  $('ov-menu').addEventListener('click', function () {
+    hideOverlay(); playing = false;
+    $('play').classList.add('hidden');
+    $('start').classList.remove('hidden');
+    refreshStart();
+  });
+
+  // ---------- start screen ----------
+  function refreshStart() {
+    Array.prototype.forEach.call(document.querySelectorAll('.pp-seg button'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-mode') === mode ? 'true' : 'false');
+      b.classList.toggle('on', b.getAttribute('data-mode') === mode);
+    });
+    var rec = [];
+    if (unlocked > 1 && unlocked <= 12) rec.push('Continue at level ' + unlocked + ' (' + batteryFor(unlocked - 1) + '%).');
+    if (unlocked > 12) rec.push('Phone fully charged once already — play again for a better score.');
+    ['gentle', 'classic', 'surge'].forEach(function (m) {
+      if (best[m]) rec.push(MODES[m].label + ' best ' + best[m] + '.');
+    });
+    $('record').textContent = rec.join(' ');
+    $('btn-play').textContent = unlocked > 1 && unlocked <= 12
+      ? 'Continue — level ' + unlocked
+      : 'Charge the phone!';
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.pp-seg button'), function (b) {
+    b.addEventListener('click', function () {
+      mode = b.getAttribute('data-mode'); save(); refreshStart();
+    });
+  });
+  $('btn-play').addEventListener('click', function () {
+    if (unlocked > 12) { score = 0; unlocked = 1; save(); startLevel(0, false); }
+    else startLevel(unlocked - 1, true);
+  });
+  $('btn-start-levels').addEventListener('click', showLevels);
+
+  // theme changes redraw
+  new MutationObserver(function () { draw(); }).observe(document.documentElement,
+    { attributes: true, attributeFilter: ['data-theme'] });
+
+  refreshStart();
+  // draw a backdrop board behind start for arrange/tests
+  L = parseLevel(LEVELS[9]); st = freshState(L);
+  canvas.width = L.W * CELL; canvas.height = L.H * CELL;
+  draw();
+
+  // ---------- test / screenshot hooks ----------
+  function instantSlide(dir) {
+    var r = computeSlide(L, st, dir);
+    if (r.kind !== 'noop') { history.push({ st: cloneState(st), moves: moves }); moves++; st = r.state; }
+    return r.kind;
+  }
   window.LowBattery = {
-    get scene() { return game.scene; },
-    get level() { return game.level; },
-    get turns() { return play.turns; },
-    get audio() { return Sound.state; },
-    get ending() { return play.ending ? play.ending.kind : null; },
-    get idle() { return game.scene === 'play' && plugIdle() && !play.ending && !play.intro; },
-    get plug() { return play.plug ? { ...play.plug.cell } : null; },
-    get items() { return play.items.slice(); },
-    get map() { return play.map.map((r) => r.slice()); },
-    cellCenter(x, y) { const c = toDisplay(x + 0.5, y + 0.5); return { x: L.ox + c.x * L.grid, y: L.oy + c.y * L.grid }; },
-    slotCenter(slot) { return { x: L.invX + (slot + 1.5) * L.grid, y: L.invY + L.grid / 2 }; },
-    get rotated() { return !!L.rot; },
-    get slots() { return play.slots; },
-    get scroll() { return play.scroll; },
-    get grid() { return L.grid; },
-    menuCenter(i) { const b = L.menuButtons[i]; return { x: b.x + b.w / 2, y: b.y + b.h / 2 }; },
+    arrange: function (kind) {
+      if (kind === 'rug') {
+        startLevel(10, true);
+        st.placed['6,5'] = { kind: 'block', dir: '' };
+        instantSlide('R'); instantSlide('D'); instantSlide('L'); instantSlide('D');
+        log('Level 11 — Under the Rug. Switch hit; now the recycler and the spare block.');
+      } else if (kind === 'finale') {
+        startLevel(11, true);
+        st.placed['7,3'] = { kind: 'arrow', dir: 'U' };
+        st.placed['9,5'] = { kind: 'block', dir: '' };
+        instantSlide('R'); instantSlide('D'); instantSlide('L'); instantSlide('D'); instantSlide('R');
+        log('Level 12 — Full Charge. Cable recycled; the placed arrow points home.');
+      } else if (kind === 'win') {
+        startLevel(11, true);
+        var sol = solve(L, st);
+        sol.forEach(function (step) { st.placed = step.placed; instantSlide(step.dir); });
+        endWin();
+      } else {
+        startLevel(9, true);
+        st.placed['8,5'] = { kind: 'arrow', dir: 'U' };
+        instantSlide('R'); instantSlide('D');
+        log('Level 10 — Tangle. Crate brake spent; the placed arrow points at the socket.');
+      }
+      updateHud(); draw();
+    },
+    debug: function () {
+      return { level: levelIdx + 1, moves: moves, budget: budget, score: score,
+        x: st.x, y: st.y, cable: st.cable.length, gatesOpen: st.gatesOpen,
+        placed: JSON.parse(JSON.stringify(st.placed)), playing: playing,
+        undosLeft: undosLeft, hintsLeft: hintsLeft, unlocked: unlocked, mode: mode };
+    },
+    solvePar: function (i) {
+      var Lv = parseLevel(LEVELS[i]);
+      var sol = solve(Lv, freshState(Lv));
+      return sol ? sol.length : null;
+    },
+    pars: LEVELS.map(function (d) { return d.par; }),
+    slide: function (d) { trySlide(d); },
+    hint: doHint,
+    undo: function () { doUndo(false); }
   };
-
-  computeLayout();
-  resetTitle();
-  requestAnimationFrame(frame);
 })();
