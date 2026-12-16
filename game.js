@@ -1,4 +1,10 @@
-/* Low Battery — PewPlay original. Slide the plug, mind your own cable. */
+/* Low Battery — PewPlay original. Slide the plug, mind your own cable.
+   Zero-bar HUD on a warm evening desk: mode top-left, big battery /
+   moves / score top-centre, red fullscreen + pause/sound top-right
+   (also in the menu), spare-piece tray and Undo/Hint/Restart/Levels
+   in a dock under the board. Touch is direct: swipe or tap in line
+   with the plug, tap dashed mounts for spare pieces. Single player,
+   so no online mode and no ping. */
 (function () {
   'use strict';
 
@@ -335,12 +341,14 @@
   }
 
   function updateHud() {
-    $('stat-level').textContent = endless ? '∞ Room ' + endlessRoom : (levelIdx + 1) + ' / 12 · ' + L.name;
+    $('hud-mode-name').textContent = MODES[mode].label + (endless ? ' · Endless ∞' : '');
+    $('stat-level').textContent = endless ? 'Room ' + endlessRoom + ' · par ' + L.par
+      : 'Level ' + (levelIdx + 1) + ' / 12 · ' + L.name;
     var pct = endless ? endlessBattery(endlessRoom) : batteryFor(levelIdx);
     $('stat-battery').textContent = pct + '%';
     var fill = $('battery-fill');
     fill.style.width = pct + '%';
-    fill.style.background = pct < 25 ? '#ff6b5e' : pct < 60 ? '#ffb454' : '#2ee6c8';
+    fill.style.background = pct < 25 ? '#e2483a' : pct < 60 ? '#e8a13c' : '#0e9b84';
     $('stat-moves').textContent = String(Math.max(0, budget - moves));
     $('stat-score').textContent = String(endless ? endlessScore : score);
     $('tray-none').textContent = endless ? 'none in this room' : 'none on this level';
@@ -370,21 +378,21 @@
 
   // ---------- rendering ----------
   function palette() {
-    var light = document.documentElement.getAttribute('data-theme') === 'light';
+    var light = document.documentElement.getAttribute('data-theme') !== 'dark';
     return light ? {
-      floorA: '#e8f0fc', floorB: '#d8e6f8', wall: '#5a6b8c', wallTop: '#7d90b5',
-      cable: '#0aa68c', cableEdge: '#06755f', plug: '#0aa68c', plugFace: '#ffffff',
-      socket: '#f59e0b', socketSlot: '#7c4a03', crate: '#d99a4e', crateLine: '#9a6524',
-      gate: '#8a93a8', faulty: '#e5484d', recycler: '#0aa68c', switchPad: '#7c5cff',
-      mount: '#5a6b8c', arrowTile: '#7c5cff', placed: '#0aa68c', blockPiece: '#5a6b8c',
-      hint: '#f59e0b', grid: 'rgba(90,107,140,.25)'
+      floorA: '#f7ead2', floorB: '#efdcba', wall: '#8a5a33', wallTop: '#a97c50',
+      cable: '#0e9b84', cableEdge: '#08755f', plug: '#0e9b84', plugFace: '#ffffff',
+      socket: '#e8a13c', socketSlot: '#6b4208', crate: '#c98f52', crateLine: '#7a4a22',
+      gate: '#9a8468', faulty: '#e2483a', recycler: '#0e9b84', switchPad: '#d98a1f',
+      mount: '#8a6a44', arrowTile: '#e06a2c', placed: '#0e9b84', blockPiece: '#8a6a44',
+      hint: '#d98a1f', grid: 'rgba(122,74,34,.22)'
     } : {
-      floorA: '#232a52', floorB: '#1d2447', wall: '#39406e', wallTop: '#4d5790',
-      cable: '#2ee6c8', cableEdge: '#0e8f76', plug: '#2ee6c8', plugFace: '#10233a',
-      socket: '#ffb454', socketSlot: '#5c3a05', crate: '#c98a3d', crateLine: '#7c5216',
-      gate: '#9aa5c4', faulty: '#ff6b5e', recycler: '#2ee6c8', switchPad: '#9d7bff',
-      mount: '#9aa5c4', arrowTile: '#9d7bff', placed: '#2ee6c8', blockPiece: '#9aa5c4',
-      hint: '#ffd166', grid: 'rgba(154,165,196,.18)'
+      floorA: '#1d4542', floorB: '#173c3a', wall: '#6b4a2f', wallTop: '#8a6238',
+      cable: '#2fd3b4', cableEdge: '#0e8a73', plug: '#14b598', plugFace: '#123332',
+      socket: '#f0b04a', socketSlot: '#5c3a05', crate: '#b57c40', crateLine: '#5d3f22',
+      gate: '#b8a888', faulty: '#ff7a6b', recycler: '#2fd3b4', switchPad: '#e8a13c',
+      mount: '#c9b48c', arrowTile: '#f08a4c', placed: '#14b598', blockPiece: '#a98a5f',
+      hint: '#ffd166', grid: 'rgba(247,234,210,.16)'
     };
   }
   var CELL = 80;
@@ -584,10 +592,13 @@
     animating = false; playing = true;
     canvas.width = L.W * CELL; canvas.height = L.H * CELL;
     canvas.style.setProperty('--ar', String(L.W / L.H));
-    canvas.style.width = 'min(100%, calc((100dvh - 255px) * ' + (L.W / L.H) + '), 820px)';
+    canvas.style.width = '';
     hideOverlay();
+    document.body.classList.add('in-game');
     $('start').classList.add('hidden');
     $('play').classList.remove('hidden');
+    $('hud-mode').classList.remove('hidden');
+    $('scoreboard').classList.remove('hidden');
     updateHud(); draw();
   }
   function startLevel(idx, keepScore) {
@@ -618,7 +629,10 @@
   }
   function backToStart() {
     hideOverlay(); playing = false; endless = false;
+    document.body.classList.remove('in-game');
     $('play').classList.add('hidden');
+    $('hud-mode').classList.add('hidden');
+    $('scoreboard').classList.add('hidden');
     $('start').classList.remove('hidden');
     refreshStart();
   }
@@ -768,10 +782,10 @@
   }
   function fireEvent(e) {
     var k = e.x + ',' + e.y;
-    if (e.t === 'crate') { sfx.crate(); flash[k] = '#ffb454'; log('The crate brakes the plug and breaks.'); }
-    if (e.t === 'recycler') { sfx.recycler(); flash[k] = '#2ee6c8'; log('Recycler: cable cleared.'); }
+    if (e.t === 'crate') { sfx.crate(); flash[k] = '#e8a13c'; log('The crate brakes the plug and breaks.'); }
+    if (e.t === 'recycler') { sfx.recycler(); flash[k] = '#0e9b84'; log('Recycler: cable cleared.'); }
     if (e.t === 'switch') { sfx.switchOn(); flash[k] = '#ffd166'; log('Breaker switch: gates open!'); }
-    if (e.t === 'faulty') { flash[k] = '#ff6b5e'; }
+    if (e.t === 'faulty') { flash[k] = '#e2483a'; }
     setTimeout(function () { delete flash[k]; draw(); }, 450);
   }
 
@@ -853,7 +867,7 @@
       return;
     }
     if (!selectedPiece) {
-      log('Pick a spare piece below first, then tap a dashed mount.');
+      log('Pick a spare piece in the tray below first, then tap a dashed mount.');
       sfx.invalid();
       return;
     }
@@ -895,6 +909,7 @@
 
   document.addEventListener('keydown', function (e) {
     var overlayOpen = !$('overlay').classList.contains('hidden');
+    if (e.key === 'Escape' && fsElement()) return; // Esc exits fullscreen, no pause
     if (e.key === 'Escape') {
       if (overlayOpen) { hideOverlay(); return; }
       if (playing) pauseGame();
@@ -959,6 +974,28 @@
   $('btn-levels').addEventListener('click', showLevels);
   $('btn-pause').addEventListener('click', pauseGame);
   $('btn-sound').addEventListener('click', toggleMute);
+  /* fullscreen: red button in-game and in the menu; hidden on iPhone
+     Safari (no element fullscreen) and if a request is refused. */
+  var btnFs = $('btn-fullscreen');
+  function fsElement() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+  function fsSupported() {
+    var el = document.documentElement;
+    return !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) &&
+              (el.requestFullscreen || el.webkitRequestFullscreen));
+  }
+  function syncFs() { btnFs.setAttribute('aria-label', fsElement() ? 'Exit fullscreen' : 'Enter fullscreen'); }
+  if (!fsSupported()) btnFs.classList.add('hidden');
+  document.addEventListener('fullscreenchange', syncFs);
+  document.addEventListener('webkitfullscreenchange', syncFs);
+  btnFs.addEventListener('click', function (e) {
+    e.currentTarget.blur();
+    try {
+      var el = document.documentElement, pr;
+      if (fsElement()) pr = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen();
+      else pr = el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen();
+      if (pr && pr.catch) pr.catch(function () { btnFs.classList.add('hidden'); });
+    } catch (err) { btnFs.classList.add('hidden'); }
+  });
   $('ov-main').addEventListener('click', function () { if (overlayAction) overlayAction(); });
   $('ov-alt').addEventListener('click', function () { if (overlayAltAction) overlayAltAction(); });
   $('ov-menu').addEventListener('click', backToStart);
