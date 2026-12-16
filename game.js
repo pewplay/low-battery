@@ -584,7 +584,7 @@
     animating = false; playing = true;
     canvas.width = L.W * CELL; canvas.height = L.H * CELL;
     canvas.style.setProperty('--ar', String(L.W / L.H));
-    canvas.style.width = 'min(96vw, calc((100dvh - 255px) * ' + (L.W / L.H) + '), 820px)';
+    canvas.style.width = 'min(100%, calc((100dvh - 255px) * ' + (L.W / L.H) + '), 820px)';
     hideOverlay();
     $('start').classList.add('hidden');
     $('play').classList.remove('hidden');
