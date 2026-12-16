@@ -3,7 +3,7 @@
   "title": "Low Battery",
   "description": "Slide a plug through 12 cable-tangled rooms, then endless generated rooms, to charge a dying phone in this free browser puzzle game.",
   "about": "Your phone is down to 4% and every room is a tangle of cables. In Low Battery you steer a charging plug across a grid: pick a direction and it slides until a wall, a crate or its own cable stops it, so every slide counts against a tight move budget. Reach the socket and the battery gains 8%, room by room, all the way to full charge.\n\nTwelve hand-made rooms add new ideas as you go: chevron tiles that turn the plug, spare blocks and arrows that only fit on dashed mount points, crates that brake once and break, faulty outlets that short-circuit you, a recycler pad that clears your cable and a breaker switch that opens the gates. Your own cable is the sneakiest obstacle of all.\n\nAfter the 12 rooms, Endless mode generates fresh solver-checked rooms forever: bigger boards, more walls, chevrons, spare pieces, crates, faulty outlets, recyclers and gated switches, with a separate best score and room count. The rooms never run out.\n\nThree modes cover every temperament: Gentle gives par plus four moves with endless undo and hints, Classic par plus two with five undos and three hints, and Surge par plus one with two undos, one hint and 1.5x points. Hints are worked out by a real solver, so they always point along a genuine route to the socket.",
-  "howToPlay": "Swipe, tap a cell in line with the plug, or use the arrow keys / WASD to slide it in that direction; it only stops when something blocks it, leaving cable behind. Chevron tiles turn the plug, crates brake it once, the recycler pad clears the cable and the bolt switch opens the gates. Never touch a crossed faulty outlet. Spare blocks and arrows fit only on dashed mount points: pick a piece below the board, then tap a mount; tap a placed arrow to rotate it. Reach the socket before the moves run out. In Endless mode the rooms are generated fresh and never run out; clear as many as you can for the best score.",
+  "howToPlay": "Swipe, tap a cell in line with the plug, or use the arrow keys / WASD to slide it in that direction; it only stops when something blocks it, leaving cable behind. Battery, moves left and score sit top-centre, with the difficulty and room top-left. Chevron tiles turn the plug, crates brake it once, the recycler pad clears the cable and the bolt switch opens the gates. Never touch a crossed faulty outlet. Spare blocks and arrows fit only on dashed mount points: pick a piece in the tray under the board, then tap a mount; tap a placed arrow to rotate it. Undo, Hint, Restart and Levels sit in the same dock under the board. Reach the socket before the moves run out. In Endless mode the rooms are generated fresh and never run out; clear as many as you can for the best score.",
   "controls": [
     {
       "input": "Swipe / Tap in line with the plug",
@@ -15,7 +15,7 @@
     },
     {
       "input": "Tap a dashed mount",
-      "action": "Place or rotate a spare piece"
+      "action": "Place or rotate a spare piece from the tray under the board"
     },
     {
       "input": "1 / 2, Q / E",
@@ -23,11 +23,15 @@
     },
     {
       "input": "U / H / R",
-      "action": "Undo, hint, restart level"
+      "action": "Undo, hint, restart level (also buttons in the dock under the board)"
     },
     {
       "input": "Esc / P, M",
-      "action": "Pause, mute"
+      "action": "Pause, mute (Esc first exits fullscreen)"
+    },
+    {
+      "input": "Red fullscreen button (top-right)",
+      "action": "Enter or exit fullscreen"
     }
   ],
   "tips": [
@@ -46,7 +50,7 @@
     },
     {
       "question": "Can I play Low Battery on my phone or tablet?",
-      "answer": "Yes. You swipe or tap to slide the plug and tap dashed mounts to place spare pieces, in portrait and landscape."
+      "answer": "Yes. You swipe or tap to slide the plug and tap dashed mounts to place spare pieces, in portrait and landscape. The red button top-right switches to fullscreen where the browser supports it."
     },
     {
       "question": "Is every level solvable?",
