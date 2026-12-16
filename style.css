@@ -35,7 +35,7 @@ body {
 }
 html[data-theme="light"] #stage { background: radial-gradient(120% 100% at 50% 0%, #cfe4fb 0%, #a9c6ee 55%, #8fb0e2 100%); }
 #game {
-  display: block; width: min(96vw, 820px); height: auto;
+  display: block; width: 100%; max-width: 820px; height: auto;
   max-height: calc(100dvh - 250px); object-fit: contain;
 }
 #banner {
